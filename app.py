@@ -28,6 +28,7 @@ from diff_and_relax import (
     diagnose_shortage_options,
 )
 from classroom_3d import render_3d_classroom
+from contributors import render_contributors_section
 
 DATA_DIR = Path("data")
 BACKUP_DIR = Path("data_backup")
@@ -185,7 +186,7 @@ def nav_go(role_key: str, target_page: str) -> None:
 # ==============================================================================
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Syne:wght@800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Serif:ital@0;1&family=Syne:wght@800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
     :root {
         --bg-void: #07080A;
@@ -530,6 +531,209 @@ st.markdown("""
         text-transform: uppercase;
         margin: 14px 0 8px 4px;
     }
+
+    /* ================= ART-DIRECTED OVERVIEW HERO ================= */
+    @keyframes auroraFloatA {
+        0%, 100% { transform: translate(0px, 0px) scale(1); }
+        50% { transform: translate(-24px, 16px) scale(1.08); }
+    }
+    @keyframes auroraFloatB {
+        0%, 100% { transform: translate(0px, 0px) scale(1); }
+        50% { transform: translate(22px, -18px) scale(1.1); }
+    }
+    @keyframes orbSpinCW {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    @keyframes orbSpinCCW {
+        0% { transform: rotate(360deg); }
+        100% { transform: rotate(0deg); }
+    }
+    .artist-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, rgba(18, 20, 29, 0.92) 0%, rgba(8, 9, 13, 0.97) 58%, rgba(14, 18, 26, 0.94) 100%);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 26px;
+        padding: 36px 40px 26px 40px;
+        margin-bottom: 28px;
+        box-shadow: 0 28px 70px -28px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        animation: staggerUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .artist-orb-glow-1 {
+        position: absolute;
+        top: -90px;
+        right: 6%;
+        width: 320px;
+        height: 320px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(210, 255, 0, 0.17) 0%, transparent 68%);
+        filter: blur(22px);
+        pointer-events: none;
+        animation: auroraFloatA 9s ease-in-out infinite;
+    }
+    .artist-orb-glow-2 {
+        position: absolute;
+        bottom: -110px;
+        left: 18%;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.13) 0%, transparent 70%);
+        filter: blur(26px);
+        pointer-events: none;
+        animation: auroraFloatB 11s ease-in-out infinite;
+    }
+    .artist-reticle {
+        position: absolute;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.22);
+        pointer-events: none;
+        line-height: 1;
+    }
+    .artist-reticle.tl { top: 14px; left: 16px; }
+    .artist-reticle.tr { top: 14px; right: 16px; }
+    .artist-reticle.bl { bottom: 14px; left: 16px; }
+    .artist-reticle.br { bottom: 14px; right: 16px; }
+    .artist-grid {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+        flex-wrap: wrap;
+    }
+    .artist-copy {
+        flex: 1 1 480px;
+    }
+    .artist-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        padding: 5px 14px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        color: #D4D4D8;
+        text-transform: uppercase;
+        margin-bottom: 18px;
+    }
+    .artist-eyebrow b { color: #D2FF00; }
+    .artist-display {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: clamp(36px, 4.4vw, 54px);
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1.02;
+        color: #FAFAFA;
+        margin: 0;
+    }
+    .artist-display .lime-grad {
+        background: linear-gradient(120deg, #D2FF00 0%, #F2FF9E 52%, #B8E600 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .artist-display .serif-italic {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: clamp(42px, 5vw, 62px);
+        letter-spacing: -0.01em;
+        color: #D2FF00;
+        text-shadow: 0 0 34px rgba(210, 255, 0, 0.28);
+        margin-left: 6px;
+    }
+    .artist-lead {
+        font-size: 15px;
+        line-height: 1.6;
+        color: #A1A1AA;
+        margin-top: 14px;
+        max-width: 560px;
+    }
+    .artist-sculpture {
+        position: relative;
+        width: 186px;
+        height: 186px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .artist-ring-outer {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1px dashed rgba(210, 255, 0, 0.36);
+        animation: orbSpinCW 30s linear infinite;
+    }
+    .artist-ring-inner {
+        position: absolute;
+        inset: 16px;
+        border-radius: 50%;
+        border: 1.5px solid transparent;
+        border-top-color: #D2FF00;
+        border-right-color: rgba(56, 189, 248, 0.65);
+        animation: orbSpinCCW 14s linear infinite;
+    }
+    .artist-core {
+        position: relative;
+        z-index: 2;
+        width: 126px;
+        height: 126px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 25%, rgba(210, 255, 0, 0.14), rgba(12, 14, 20, 0.95) 72%);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), inset 0 0 22px rgba(210, 255, 0, 0.08);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 10px;
+    }
+    .artist-core-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #D2FF00;
+        margin-top: 7px;
+        line-height: 1.25;
+    }
+    .artist-core-sub {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 8.5px;
+        color: #71717A;
+        margin-top: 3px;
+        letter-spacing: 0.08em;
+    }
+    .artist-footer-strip {
+        position: relative;
+        z-index: 2;
+        margin-top: 24px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10.5px;
+        color: #71717A;
+        letter-spacing: 0.1em;
+    }
+    .artist-footer-strip b { color: #E4E4E7; font-weight: 700; }
+    .artist-footer-strip .ok { color: #D2FF00; font-weight: 700; }
 
     /* ================= PAGE HERO & BENTO ================= */
     .page-hero {
@@ -1398,6 +1602,8 @@ if st.session_state.get("auth_role") == "student":
                     unsafe_allow_html=True,
                 )
 
+        render_contributors_section()
+
     # --- STUDENT PAGE 2: MY TIMETABLE ---
     elif stu_page == "Timetable":
         st.markdown(f"""
@@ -1637,56 +1843,53 @@ if sched_diff and admin_page not in ("Overview", "Emergency"):
 # ADMIN PAGE 1: OVERVIEW HUB (SPACIOUS EXECUTIVE LAUNCHPAD)
 # ==============================================================================
 if admin_page == "Overview":
-    st.markdown(f"""
-    <div class="page-hero">
-        <div>
-            <div class="hero-kicker"><b>TEAM STRIVERS</b> • MNNIT ALLAHABAD • EXAMINATION CONTROLLER STUDIO</div>
-            <h1 class="hero-title">Exam<span>Sync</span> Command Hub</h1>
-            <div class="hero-sub">Zero clashes. Zero guesswork. Jump directly into any workspace below—each tool lives in its own focused space.</div>
-        </div>
-        <div class="status-chip"><span class="beacon-dot"></span> SOLVER ENGINE READY</div>
-    </div>
-    """, unsafe_allow_html=True)
-
     if has_outputs:
         rep = json.loads((OUT_DIR / "validation_report.json").read_text())
-        ticker_text = (
-            f"AUDIT STATUS: {rep['status']} ({rep['constraint_violations_count']} VIOLATIONS)"
-            f"<span class='marquee-sep'></span>"
-            f"{rep['total_exams_scheduled']} COURSES SCHEDULED"
-            f"<span class='marquee-sep'></span>"
-            f"{rep['total_registrations_seated']:,} STUDENTS SEATED"
-            f"<span class='marquee-sep'></span>"
-            f"AVG ROOM UTILIZATION: {rep['average_room_utilization_pct']}%"
-            f"<span class='marquee-sep'></span>"
-            f"TA WORKLOAD SPREAD: {rep['ta_workload_spread']} DUTY"
-            f"<span class='marquee-sep'></span>"
-            f"PWD GROUND-FLOOR COMPLIANCE: {rep['pwd_compliance_pct']}%"
-            f"<span class='marquee-sep'></span>"
+        footer_right = (
+            f"AUDIT <span class='ok'>{rep['status']}</span>  •  "
+            f"<b>{rep['total_exams_scheduled']}</b> COURSES  •  "
+            f"<b>{rep['total_registrations_seated']:,}</b> SEATS"
         )
-        st.markdown(f"<div class='marquee-wrap'><div class='marquee-track'>{ticker_text * 3}</div></div>", unsafe_allow_html=True)
+        core_sub = f"{rep['constraint_violations_count']} VIOLATIONS"
+    else:
+        footer_right = "STATUS <span class='ok'>STANDBY</span>  •  RUN OPTIMIZER IN LEFT RAIL"
+        core_sub = "3-STAGE MILP"
 
-        st.markdown(f"""
-        <div class="bento-grid">
-            <div class="bento-card featured">
-                <div class="bento-kicker"><span>AUDIT STATUS</span><span>01</span></div>
-                <div class="bento-val">{rep['status']}</div>
-                <div class="bento-foot">{rep['constraint_violations_count']} constraint violations</div>
+    st.markdown(f"""
+    <div class="artist-hero">
+        <div class="artist-orb-glow-1"></div>
+        <div class="artist-orb-glow-2"></div>
+        <span class="artist-reticle tl">+</span>
+        <span class="artist-reticle tr">+</span>
+        <span class="artist-reticle bl">+</span>
+        <span class="artist-reticle br">+</span>
+        <div class="artist-grid">
+            <div class="artist-copy">
+                <div class="artist-eyebrow"><b>TEAM STRIVERS</b>  //  MNNIT ALLAHABAD</div>
+                <div class="artist-display">
+                    Exam<span class="lime-grad">Sync</span><br/>
+                    Command <span class="serif-italic">Studio.</span>
+                </div>
+                <div class="artist-lead">
+                    Zero clashes. Zero guesswork. Orchestrating spatial seating, invigilation fairness, and live contingency repair in one calm space.
+                </div>
             </div>
-            <div class="bento-card">
-                <div class="bento-kicker"><span>COURSES SCHEDULED</span><span>02</span></div>
-                <div class="bento-val">{rep['total_exams_scheduled']}</div>
-                <div class="bento-foot">100% clash-free across all branches</div>
-            </div>
-            <div class="bento-card">
-                <div class="bento-kicker"><span>SEATS ALLOCATED</span><span>03</span></div>
-                <div class="bento-val">{rep['total_registrations_seated']:,}</div>
-                <div class="bento-foot">{rep['active_regular_room_sessions']} room-sessions • {rep['pwd_compliance_pct']}% PwD compliant</div>
+            <div class="artist-sculpture" aria-hidden="true">
+                <div class="artist-ring-outer"></div>
+                <div class="artist-ring-inner"></div>
+                <div class="artist-core">
+                    <span class="beacon-dot"></span>
+                    <div class="artist-core-label">SOLVER<br/>READY</div>
+                    <div class="artist-core-sub">{core_sub}</div>
+                </div>
             </div>
         </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.info("No schedule generated yet. Click **Run 3-Stage Optimizer** in the left rail to build your first plan.")
+        <div class="artist-footer-strip">
+            <div>25.4920° N, 81.8639° E  //  PRAYAGRAJ</div>
+            <div>{footer_right}</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     # Live Diff Inspector on Overview when active
     if sched_diff:
@@ -1782,6 +1985,8 @@ if admin_page == "Overview":
         )
         if st.button("Open Export Studio  →", use_container_width=True, key="hub_go_exp"):
             nav_go("admin_page", "Exports")
+
+    render_contributors_section()
 
 
 # ==============================================================================
