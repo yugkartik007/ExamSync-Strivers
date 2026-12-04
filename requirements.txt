@@ -4,6 +4,7 @@
 
 streamlit
 pandas
-networkx
-ortools
+reportlab
 openpyxl
+qrcode[pil]
+Pillow
