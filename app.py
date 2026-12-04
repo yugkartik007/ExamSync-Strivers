@@ -31,6 +31,15 @@ from classroom_3d import render_3d_classroom
 from landing_3d import render_spatial_front_page
 from liquid_glass import inject_liquid_glass_theme
 from contributors import render_contributors_section
+from heavy_fx import (
+    inject_heavy_ambient_engine,
+    render_3d_command_telemetry,
+    render_duty_balance_visualizer,
+    render_emergency_seismic_console,
+    render_interactive_gantt_timeline,
+    render_login_security_header,
+    render_student_holographic_pass,
+)
 
 DATA_DIR = Path("data")
 BACKUP_DIR = Path("data_backup")
@@ -1602,6 +1611,7 @@ if not st.session_state.get("auth_role"):
             unsafe_allow_html=True,
         )
 
+        render_login_security_header()
         auth_tab_admin, auth_tab_student = st.tabs(["Administrator Login", "Student Login"])
 
         with auth_tab_admin:
@@ -1671,6 +1681,7 @@ if not st.session_state.get("auth_role"):
 if st.session_state.get("auth_role") == "student":
     student_id = st.session_state.get("auth_user", "")
     stu_page = st.session_state.get("student_page", "Admit Card")
+    inject_heavy_ambient_engine()
 
     if not has_outputs:
         with st.sidebar:
@@ -1816,6 +1827,11 @@ if st.session_state.get("auth_role") == "student":
         </div>
         """, unsafe_allow_html=True)
 
+        render_student_holographic_pass(
+            student_id, stu_dept, stu_sem, acc_label, len(stu_exams),
+            str(stu_exams["date"].min()), str(stu_exams["date"].max())
+        )
+        st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
         left_info, right_qr = st.columns([2.1, 1], gap="large")
         with left_info:
             with st.container(border=True):
@@ -2056,6 +2072,7 @@ if st.session_state.get("auth_role") == "student":
 # 3B. ADMINISTRATOR STUDIO (UNCLUTTERED MULTI-WORKSPACE ARCHITECTURE)
 # ==============================================================================
 admin_username = st.session_state.get("auth_user", "admin").upper()
+inject_heavy_ambient_engine()
 admin_page = st.session_state.get("admin_page", "Overview")
 last_res = st.session_state.get("last_result")
 sched_diff = st.session_state.get("schedule_diff")
@@ -2179,6 +2196,14 @@ if admin_page == "Overview":
     </div>
     """, unsafe_allow_html=True)
 
+    if has_outputs:
+        _tt_ov = pd.read_csv(OUT_DIR / 'daywise_course_timetable.csv')
+        _sp_ov = pd.read_csv(OUT_DIR / 'seating_plan.csv')
+        _ros_ov = pd.read_csv(OUT_DIR / 'duty_roster.csv')
+        _rm_ov = pd.read_csv(DATA_DIR / 'rooms.csv')
+        render_3d_command_telemetry(rep, _tt_ov, _sp_ov, _ros_ov, _rm_ov)
+        st.markdown("<div class='spacer-md'></div>", unsafe_allow_html=True)
+
     # Live Diff Inspector on Overview when active
     if sched_diff:
         cts = sched_diff["counts"]
@@ -2298,6 +2323,8 @@ elif admin_page == "Timetable":
         render_dept_key_bar()
         tt = pd.read_csv(OUT_DIR / "daywise_course_timetable.csv")
         sp = pd.read_csv(OUT_DIR / "seating_plan.csv")
+        render_interactive_gantt_timeline(tt)
+        st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
 
         view_mode = st.radio(
             "View",
@@ -2617,6 +2644,8 @@ elif admin_page == "Roster":
         roster = pd.read_csv(OUT_DIR / "duty_roster.csv")
         pers_df = pd.read_csv(DATA_DIR / "personnel.csv")
         roster["Role Label"] = roster["role"].map(ROLE_LABELS).fillna(roster["role"])
+        render_duty_balance_visualizer(roster, pers_df)
+        st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
 
         with st.container(border=True):
             dl_c1, dl_c2, dl_c3 = st.columns([1.4, 1.1, 1.1], gap="large")
@@ -2730,6 +2759,9 @@ elif admin_page == "Emergency":
         <div class="status-chip"><span class="beacon-dot"></span> LIVE REPAIR ENGINE</div>
     </div>
     """, unsafe_allow_html=True)
+
+    render_emergency_seismic_console(last_res, sched_diff, has_outputs)
+    st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
 
     # Interactive Resource Shortage & Constraint Extension Assistant
     if last_res and last_res.get("status") == "INFEASIBLE":
