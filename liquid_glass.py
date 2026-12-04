@@ -305,11 +305,83 @@ def inject_liquid_glass_theme() -> None:
             filter: blur(18px);
             pointer-events: none;
         }
-        .course-tile {
-            backdrop-filter: blur(16px) saturate(160%) !important;
-            -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 26px -16px rgba(0, 0, 0, 0.85) !important;
+        /* Minimalist Liquid Glass Session Cards & Course Rows */
+        .session-header-card {
+            border-radius: 18px !important;
+            padding: 16px 20px !important;
+            margin-bottom: 12px !important;
         }
+        .course-tile {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 14px !important;
+            padding: 11px 16px !important;
+            margin-bottom: 7px !important;
+            border-radius: 13px !important;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.055) 0%,
+                rgba(255, 255, 255, 0.020) 100%
+            ) !important;
+            backdrop-filter: blur(18px) saturate(175%) !important;
+            -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.09) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.20) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -14px rgba(0, 0, 0, 0.85) !important;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background 0.2s ease !important;
+        }
+        .course-tile:hover {
+            transform: translateX(3px) !important;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.095) 0%,
+                rgba(255, 255, 255, 0.035) 100%
+            ) !important;
+            border-color: rgba(255, 255, 255, 0.22) !important;
+        }
+        .ct-left {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+        .ct-accent-bar {
+            width: 3px;
+            height: 28px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+        .ct-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #FAFAFA;
+            line-height: 1.2;
+        }
+        .ct-name {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 12px;
+            color: #94A3B8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+        .ct-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #E2E8F0;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 4px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+    
     </style>
     """, unsafe_allow_html=True)

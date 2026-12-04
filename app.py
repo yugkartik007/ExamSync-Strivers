@@ -161,6 +161,204 @@ def get_dept_colors(dept_code) -> tuple[str, str, str]:
     return DEPT_PALETTE.get(key, ("#1E293B", "#F8FAFC", "#475569"))
 
 
+
+
+def build_student_admit_card_pdf(
+    reg_no_or_data_dir: str,
+    student_row_or_out_dir=None,
+    seat_df=None,
+    *,
+    student_id: str | None = None,
+    qr_payload: str | None = None,
+) -> bytes:
+    """Generates a print-ready PDF Admit Card supporting both (data_dir, out_dir, student_id=..., qr_payload=...) and (reg_no, student_row, seat_df)."""
+    import io as _io
+    from pathlib import Path as _Path
+    import pandas as _pd
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.pdfgen import canvas as _canvas
+    from reportlab.lib.utils import ImageReader
+    import qrcode as _qrcode
+
+    student_row: dict | None = None
+    reg_no = str(reg_no_or_data_dir or "").strip()
+
+    if student_id is not None:
+        reg_no = str(student_id).strip()
+        data_dir = _Path(str(reg_no_or_data_dir)) if reg_no_or_data_dir else None
+        out_dir = _Path(str(student_row_or_out_dir)) if student_row_or_out_dir else None
+
+        # Load student row from CSVs in data_dir or out_dir if available
+        for folder in [data_dir, out_dir]:
+            if folder and folder.exists():
+                for fname in ("students.csv", "student_master.csv", "registrations.csv"):
+                    f = folder / fname
+                    if f.exists():
+                        try:
+                            sdf = _pd.read_csv(f)
+                            rcol = next((c for c in ("Reg_No", "Registration_No", "Student_ID", "Roll_No", "reg_no") if c in sdf.columns), None)
+                            if rcol:
+                                m = sdf[sdf[rcol].astype(str).str.strip() == reg_no]
+                                if not m.empty:
+                                    student_row = m.iloc[0].to_dict()
+                                    break
+                        except Exception:
+                            pass
+            if student_row:
+                break
+
+        # Load seating/exam schedule dataframe from out_dir if seat_df wasn't passed
+        if seat_df is None and out_dir and out_dir.exists():
+            for fname in ("seating_plan.csv", "allocated_seats.csv", "exam_seating.csv", "timetable.csv", "schedule.csv"):
+                f = out_dir / fname
+                if f.exists():
+                    try:
+                        seat_df = _pd.read_csv(f)
+                        break
+                    except Exception:
+                        pass
+    else:
+        if isinstance(student_row_or_out_dir, dict):
+            student_row = student_row_or_out_dir
+
+    buf = _io.BytesIO()
+    c = _canvas.Canvas(buf, pagesize=A4)
+    width, height = A4
+
+    # Header band
+    c.setFillColor(colors.HexColor("#0B0D12"))
+    c.rect(0, height - 108, width, 108, fill=1, stroke=0)
+
+    c.setFillColor(colors.HexColor("#D2FF00"))
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(36, height - 34, "TEAM STRIVERS  •  EXAMSYNC OFFICIAL ADMIT CARD")
+
+    c.setFillColor(colors.white)
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(36, height - 58, "MOTILAL NEHRU NATIONAL INSTITUTE OF TECHNOLOGY")
+
+    c.setFillColor(colors.HexColor("#A1A1AA"))
+    c.setFont("Helvetica", 10.5)
+    c.drawString(36, height - 78, "Examination Hall Ticket & Spatial Seat Allocation Pass")
+
+    # Optional active institute logo
+    try:
+        logo_bytes = get_active_logo_bytes() if "get_active_logo_bytes" in globals() else None
+        if logo_bytes:
+            c.drawImage(ImageReader(_io.BytesIO(logo_bytes)), width - 96, height - 92, width=56, height=56, mask="auto")
+    except Exception:
+        pass
+
+    # Student metadata card
+    stu_name = ""
+    stu_branch = ""
+    stu_pwd = ""
+    if student_row:
+        stu_name = str(student_row.get("Name") or student_row.get("Student_Name") or student_row.get("name") or "")
+        stu_branch = str(student_row.get("Branch") or student_row.get("Department") or student_row.get("branch") or "")
+        pwd_val = student_row.get("PwD") or student_row.get("Is_PwD") or student_row.get("pwd") or ""
+        if str(pwd_val).strip().lower() in ("1", "true", "yes", "y", "pwd"):
+            stu_pwd = "Yes (Ground Floor Priority)"
+
+    y = height - 142
+    c.setFillColor(colors.HexColor("#F8FAFC"))
+    c.setStrokeColor(colors.HexColor("#CBD5E1"))
+    c.roundRect(36, y - 78, width - 215, 84, 8, fill=1, stroke=1)
+
+    c.setFillColor(colors.HexColor("#0F172A"))
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(48, y - 20, f"Registration No.: {reg_no}")
+
+    c.setFont("Helvetica", 11)
+    if stu_name and stu_name.lower() != "nan":
+        c.drawString(48, y - 40, f"Student Name: {stu_name}")
+    if stu_branch and stu_branch.lower() != "nan":
+        c.drawString(48, y - 58, f"Branch / Dept: {stu_branch}")
+    if stu_pwd:
+        c.setFillColor(colors.HexColor("#15803D"))
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(48, y - 73, f"Accessibility: {stu_pwd}")
+
+    # QR Code on top-right of body
+    try:
+        payload = qr_payload or f"EXAMSYNC|REG:{reg_no}"
+        qr_img = _qrcode.make(payload)
+        qr_buf = _io.BytesIO()
+        qr_img.save(qr_buf, format="PNG")
+        qr_buf.seek(0)
+        c.setStrokeColor(colors.HexColor("#CBD5E1"))
+        c.roundRect(width - 164, y - 78, 128, 84, 8, fill=0, stroke=1)
+        c.drawImage(ImageReader(qr_buf), width - 134, y - 66, width=68, height=68, mask="auto")
+    except Exception:
+        pass
+
+    # Exam & Seat Table
+    ty = y - 112
+    c.setFillColor(colors.HexColor("#0F172A"))
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(36, ty, "Allocated Examination & Seating Schedule")
+    ty -= 18
+
+    c.setFillColor(colors.HexColor("#1E293B"))
+    c.rect(36, ty - 4, width - 72, 22, fill=1, stroke=0)
+    c.setFillColor(colors.white)
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawString(44, ty + 3, "Course")
+    c.drawString(165, ty + 3, "Date & Session")
+    c.drawString(335, ty + 3, "Room")
+    c.drawString(425, ty + 3, "Seat / Bench")
+    ty -= 20
+
+    rows_drawn = 0
+    if seat_df is not None and hasattr(seat_df, "empty") and not seat_df.empty:
+        reg_col = next((col for col in ("Reg_No", "Registration_No", "Student_ID", "Roll_No", "reg_no") if col in seat_df.columns), None)
+        sub_df = seat_df[seat_df[reg_col].astype(str).str.strip() == reg_no] if reg_col else seat_df.head(0)
+
+        for _, r in sub_df.iterrows():
+            if ty < 90:
+                c.showPage()
+                ty = height - 60
+            course = str(r.get("Course_Code") or r.get("Course") or r.get("Subject") or "-")
+            dt = str(r.get("Date") or r.get("Exam_Date") or "")
+            slot = str(r.get("Slot") or r.get("Session") or "")
+            when = f"{dt} ({slot})".strip(" ()") or "-"
+            room = str(r.get("Room") or r.get("Room_ID") or r.get("Hall") or "-")
+            seat = str(r.get("Seat") or r.get("Seat_No") or r.get("Bench") or "-")
+
+            if rows_drawn % 2 == 0:
+                c.setFillColor(colors.HexColor("#F1F5F9"))
+                c.rect(36, ty - 4, width - 72, 18, fill=1, stroke=0)
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont("Helvetica", 9.5)
+            c.drawString(44, ty + 2, course[:22])
+            c.drawString(165, ty + 2, when[:32])
+            c.drawString(335, ty + 2, room[:16])
+            c.setFont("Helvetica-Bold", 9.5)
+            c.drawString(425, ty + 2, seat[:22])
+            ty -= 18
+            rows_drawn += 1
+
+    if rows_drawn == 0:
+        c.setFillColor(colors.HexColor("#475569"))
+        c.setFont("Helvetica-Oblique", 10)
+        c.drawString(44, ty, "No seat assignments found yet for this registration number. Generate or select an active schedule.")
+
+    # Footer
+    c.setStrokeColor(colors.HexColor("#CBD5E1"))
+    c.line(36, 56, width - 36, 56)
+    c.setFillColor(colors.HexColor("#64748B"))
+    c.setFont("Helvetica", 8.5)
+    c.drawString(36, 40, "Carry a valid institute ID card alongside this Admit Card. Scan QR for instant verification.")
+    c.drawRightString(width - 36, 40, "Generated by ExamSync • Team Strivers")
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    return buf.getvalue()
+
+
 def render_dept_key_bar() -> None:
     """Renders a compact, interactive Liquid Glass branch dock with hover tooltips."""
     full_names = {
@@ -1679,6 +1877,17 @@ if st.session_state.get("auth_role") == "student":
                     f"<span>ROOM: <b>{row['room_id']}</b></span><span>SEAT: <b style='color:#D2FF00;'>{row['seat_id']}</b></span>"
                     f"</div></div>",
                     unsafe_allow_html=True,
+                )
+                _admit_reg = str(locals().get("sel_reg") or locals().get("reg_input") or locals().get("active_reg") or "BT1-001").strip()
+                _admit_seat_df = locals().get("seating_df") if "seating_df" in locals() else None
+                _admit_stu_row = locals().get("stu_info") if isinstance(locals().get("stu_info"), dict) else None
+                st.download_button(
+                    label="Download Admit Card (PDF)",
+                    data=build_student_admit_card_pdf(_admit_reg, _admit_stu_row, _admit_seat_df),
+                    file_name=f"Admit_Card_{_admit_reg}.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                    key="dl_admit_card_btn",
                 )
 
         render_contributors_section()
