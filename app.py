@@ -28,6 +28,7 @@ from diff_and_relax import (
     diagnose_shortage_options,
 )
 from classroom_3d import render_3d_classroom
+from landing_3d import render_spatial_front_page
 from contributors import render_contributors_section
 
 DATA_DIR = Path("data")
@@ -186,7 +187,7 @@ def nav_go(role_key: str, target_page: str) -> None:
 # ==============================================================================
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Instrument+Serif:ital@0;1&family=Syne:wght@800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Syncopate:wght@700&family=Space+Grotesk:wght@600;700&family=Instrument+Serif:ital@0;1&family=Syne:wght@800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
     :root {
         --bg-void: #07080A;
@@ -300,36 +301,137 @@ st.markdown("""
         text-align: center;
         padding: 34px 20px 18px 20px;
     }
-    .splash-event-banner {
+    @keyframes titleSheen {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    .event-masthead {
+        position: relative;
+        z-index: 3;
         display: inline-flex;
+        flex-direction: column;
         align-items: center;
-        gap: 12px;
-        background: rgba(255, 255, 255, 0.035);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.11);
-        border-radius: 999px;
-        padding: 8px 22px;
-        margin-bottom: 28px;
-        animation: membersRise 0.6s ease 0.1s both;
+        gap: 10px;
+        padding: 15px 34px 14px 34px;
+        margin-bottom: 26px;
+        border-radius: 18px;
+        background:
+            radial-gradient(ellipse 85% 65% at 50% 0%, rgba(210, 255, 0, 0.14), transparent 72%),
+            linear-gradient(160deg, rgba(20, 23, 33, 0.9) 0%, rgba(10, 12, 17, 0.95) 100%);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-top: 1px solid rgba(210, 255, 0, 0.45);
+        box-shadow:
+            0 18px 44px -18px rgba(0, 0, 0, 0.9),
+            0 0 32px -12px rgba(210, 255, 0, 0.24),
+            inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        animation: membersRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .splash-event-tag {
+    .event-masthead:hover {
+        transform: translateY(-3px);
+        border-color: rgba(210, 255, 0, 0.55);
+        box-shadow:
+            0 22px 50px -16px rgba(0, 0, 0, 0.95),
+            0 0 42px -10px rgba(210, 255, 0, 0.35);
+    }
+    .event-masthead::before,
+    .event-masthead::after {
+        content: "";
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-color: rgba(210, 255, 0, 0.65);
+        border-style: solid;
+        pointer-events: none;
+    }
+    .event-masthead::before {
+        top: 6px; left: 6px;
+        border-width: 1.5px 0 0 1.5px;
+        border-radius: 3px 0 0 0;
+    }
+    .event-masthead::after {
+        bottom: 6px; right: 6px;
+        border-width: 0 1.5px 1.5px 0;
+        border-radius: 0 0 3px 0;
+    }
+    .event-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+    }
+    .event-hairline {
+        width: 34px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(210, 255, 0, 0.75));
+    }
+    .event-hairline.right {
+        background: linear-gradient(90deg, rgba(210, 255, 0, 0.75), transparent);
+    }
+    .event-live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
         background: #D2FF00;
-        color: #07080A;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 10.5px;
-        font-weight: 800;
-        padding: 3px 10px;
-        border-radius: 999px;
-        letter-spacing: 0.08em;
+        box-shadow: 0 0 10px #D2FF00;
+        animation: pulseBeacon 2s infinite;
+        flex-shrink: 0;
     }
-    .splash-event-sub {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 11.5px;
-        font-weight: 600;
-        color: #D4D4D8;
-        letter-spacing: 0.08em;
+    .event-main-heading {
+        font-family: 'Syncopate', sans-serif;
+        font-size: clamp(13px, 1.55vw, 18px);
+        font-weight: 700;
+        letter-spacing: 0.22em;
         text-transform: uppercase;
+        background: linear-gradient(110deg, #FFFFFF 0%, #D2FF00 38%, #F4FFAE 55%, #FFFFFF 100%);
+        background-size: 220% auto;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: titleSheen 5.5s ease-in-out infinite;
+        line-height: 1.1;
     }
+    .event-hosts-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        width: 100%;
+    }
+    .event-club-pill {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #D2FF00;
+        background: rgba(210, 255, 0, 0.1);
+        border: 1px solid rgba(210, 255, 0, 0.32);
+        padding: 3px 12px;
+        border-radius: 999px;
+    }
+    .event-x {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-style: italic;
+        font-size: 18px;
+        color: #38BDF8;
+        line-height: 1;
+        text-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+    }
+    .event-dept-txt {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #E4E4E7;
+    }
+
     .splash-crest-stage {
         position: relative;
         width: 196px;
@@ -1267,43 +1369,9 @@ if qr_student_param and has_outputs:
 # 1. FULL-SCREEN ANIMATED LANDING STAGE (INTRO)
 # ==============================================================================
 if not st.session_state.get("entered_dashboard", False):
-    st.markdown("<style>[data-testid='stSidebar'],[data-testid='stHeader']{display:none!important;}</style>", unsafe_allow_html=True)
-    logo_svg = get_mnnit_logo_html()
-    st.markdown(f"""
-    <div class="landing-stage">
-        <div class="splash-event-banner">
-            <span class="splash-event-tag">AI / ML HACKATHON</span>
-            <span class="splash-event-sub">AI/ML Club • Mechanical Engineering Department</span>
-        </div>
-        <div class="splash-crest-stage">
-            <div class="splash-orbit-ring"></div>
-            <div class="splash-crest">{logo_svg}</div>
-        </div>
-        <div class="splash-institute">
-            MOTILAL NEHRU NATIONAL INSTITUTE OF TECHNOLOGY ALLAHABAD
-        </div>
-        <div class="splash-team-kicker">ENGINEERED BY TEAM</div>
-        <div class="splash-team-name">STRIV<span>ERS</span></div>
-        <div class="train-line-stage" aria-hidden="true">
-            <div class="train-rail"></div>
-            <div class="train-car">
-                <span class="train-coach"></span>
-                <span class="train-coach"></span>
-                <span class="train-loco"></span>
-            </div>
-        </div>
-        <div class="splash-builders" style="display:flex; flex-direction:row; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap;">
-            <div class="builder-chip" style="display:inline-block; width:auto;">Yash Vardhan</div>
-            <div class="builder-chip" style="display:inline-block; width:auto;">Yug Singh</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    _, col_btn, _ = st.columns([1.45, 1, 1.45])
-    with col_btn:
-        if st.button("Enter ExamSync Studio  →", type="primary", use_container_width=True):
-            st.session_state["entered_dashboard"] = True
-            st.rerun()
+    if render_spatial_front_page(get_mnnit_logo_html(64)):
+        st.session_state["entered_dashboard"] = True
+        st.rerun()
     st.stop()
 
 
