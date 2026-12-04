@@ -185,7 +185,7 @@ def nav_go(role_key: str, target_page: str) -> None:
 # ==============================================================================
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Syne:wght@800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
     :root {
         --bg-void: #07080A;
@@ -458,7 +458,7 @@ st.markdown("""
         margin-top: 14px;
     }
     .auth-title {
-        font-family: 'Syne', sans-serif;
+        font-family: 'Space Grotesk', sans-serif;
         font-size: 38px;
         font-weight: 800;
         color: #FAFAFA;
@@ -490,7 +490,7 @@ st.markdown("""
         margin-bottom: 18px;
     }
     .rail-title {
-        font-family: 'Syne', sans-serif;
+        font-family: 'Space Grotesk', sans-serif;
         font-size: 22px;
         font-weight: 800;
         color: #FFFFFF;
@@ -558,7 +558,7 @@ st.markdown("""
     }
     .hero-kicker b { color: #D2FF00; }
     .hero-title {
-        font-family: 'Syne', sans-serif;
+        font-family: 'Space Grotesk', sans-serif;
         font-size: clamp(26px, 3vw, 36px);
         font-weight: 800;
         letter-spacing: -0.025em;
@@ -677,45 +677,122 @@ st.markdown("""
     }
 
     /* ================= WORKSPACE REDIRECT CARDS (HUB) ================= */
+    .sec-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 8px 0 18px 0;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .sec-kicker {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: #D2FF00;
+        text-transform: uppercase;
+    }
+    .sec-title {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: #FAFAFA;
+        margin: 3px 0 0 0;
+        line-height: 1.15;
+    }
+    .sec-sub {
+        font-size: 13px;
+        color: #A1A1AA;
+    }
     .hub-card {
-        background: linear-gradient(160deg, rgba(22, 25, 34, 0.82) 0%, rgba(13, 15, 20, 0.92) 100%);
-        backdrop-filter: blur(14px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(155deg, rgba(22, 25, 35, 0.88) 0%, rgba(11, 13, 18, 0.96) 100%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.085);
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 20px;
-        padding: 24px 24px 18px 24px;
+        padding: 22px 24px 20px 24px;
         margin-bottom: 10px;
-        min-height: 158px;
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+        min-height: 172px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.28s ease;
         animation: staggerUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
+    .hub-card::before {
+        content: "";
+        position: absolute;
+        top: -48px;
+        right: -48px;
+        width: 165px;
+        height: 165px;
+        border-radius: 50%;
+        background: radial-gradient(circle, var(--hub-glow, rgba(210, 255, 0, 0.14)) 0%, transparent 70%);
+        pointer-events: none;
+    }
     .hub-card:hover {
-        transform: translateY(-4px);
-        border-color: rgba(210, 255, 0, 0.38);
-        box-shadow: 0 20px 44px -22px rgba(210, 255, 0, 0.22);
+        transform: translateY(-5px);
+        border-color: var(--hub-accent, #D2FF00);
+        box-shadow: 0 22px 46px -22px var(--hub-glow, rgba(210, 255, 0, 0.28));
+    }
+    .hub-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 16px;
+        position: relative;
+        z-index: 2;
     }
     .hub-icon {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 40px;
-        height: 40px;
+        width: 42px;
+        height: 42px;
         border-radius: 12px;
-        background: rgba(210, 255, 0, 0.1);
-        border: 1px solid rgba(210, 255, 0, 0.26);
-        font-size: 18px;
-        margin-bottom: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--hub-accent, rgba(210, 255, 0, 0.35));
+        color: var(--hub-accent, #D2FF00);
+        flex-shrink: 0;
+    }
+    .hub-tag {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--hub-accent, #D2FF00);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        padding: 4px 10px;
+        border-radius: 999px;
     }
     .hub-title {
-        font-family: 'Syne', sans-serif;
+        font-family: 'Space Grotesk', sans-serif;
         font-size: 19px;
-        font-weight: 800;
+        font-weight: 700;
+        letter-spacing: -0.025em;
         color: #FFFFFF;
-        margin-bottom: 6px;
+        margin-bottom: 7px;
+        line-height: 1.2;
+        position: relative;
+        z-index: 2;
     }
     .hub-desc {
-        font-size: 13px;
+        font-size: 13.5px;
         color: #A1A1AA;
-        line-height: 1.5;
+        line-height: 1.55;
+        min-height: 42px;
+        position: relative;
+        z-index: 2;
     }
 
     /* ================= SECTION PANELS & TILES ================= */
@@ -1636,34 +1713,48 @@ if admin_page == "Overview":
                 st.session_state.pop("schedule_diff", None)
                 st.rerun()
 
-    st.markdown("#### Workspaces")
-    st.caption("Select a module to open its dedicated view.")
-    st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div class='sec-head'>"
+        "<div><div class='sec-kicker'>COMMAND ARCHITECTURE</div>"
+        "<div class='sec-title'>Control Workspaces</div></div>"
+        "<div class='sec-sub'>Select a dedicated module below to inspect, simulate, or export.</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    svg_cal = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>"
+    svg_3d = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'/><polyline points='3.27 6.96 12 12.01 20.73 6.96'/><line x1='12' y1='22.08' x2='12' y2='12'/></svg>"
+    svg_users = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>"
+    svg_bolt = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>"
+    svg_box = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg>"
 
     r1c1, r1c2, r1c3 = st.columns(3, gap="large")
     with r1c1:
         st.markdown(
-            "<div class='hub-card'><div class='hub-icon'>🗓️</div>"
-            "<div class='hub-title'>Timetable & Admit Cards</div>"
-            "<div class='hub-desc'>Browse day-wise session tracks, filter master course schedules, and generate QR Admit Cards for any student.</div></div>",
+            f"<div class='hub-card' style='--hub-accent:#D2FF00; --hub-glow:rgba(210,255,0,0.16);'>"
+            f"<div class='hub-top'><div class='hub-icon'>{svg_cal}</div><span class='hub-tag'>MODULE 01 • QR PASS</span></div>"
+            f"<div><div class='hub-title'>Timetable & Admit Cards</div>"
+            f"<div class='hub-desc'>Inspect day-wise session tracks, filter master schedules, and issue QR student hall tickets.</div></div></div>",
             unsafe_allow_html=True,
         )
         if st.button("Open Timetable  →", use_container_width=True, key="hub_go_tt"):
             nav_go("admin_page", "Timetable")
     with r1c2:
         st.markdown(
-            "<div class='hub-card'><div class='hub-icon'>🏛️</div>"
-            "<div class='hub-title'>3D Classroom Explorer</div>"
-            "<div class='hub-desc'>Step inside a realistic 3D WebGL exam hall with real portraits, branch spotlights, 2D grids, and attendance sheets.</div></div>",
+            f"<div class='hub-card' style='--hub-accent:#38BDF8; --hub-glow:rgba(56,189,248,0.16);'>"
+            f"<div class='hub-top'><div class='hub-icon'>{svg_3d}</div><span class='hub-tag'>MODULE 02 • WEBGL 3D</span></div>"
+            f"<div><div class='hub-title'>3D Classroom Explorer</div>"
+            f"<div class='hub-desc'>Step inside a realistic 3D exam hall with real portraits, branch spotlights, and attendance sheets.</div></div></div>",
             unsafe_allow_html=True,
         )
         if st.button("Launch 3D Hall  →", use_container_width=True, key="hub_go_3d"):
             nav_go("admin_page", "Classrooms")
     with r1c3:
         st.markdown(
-            "<div class='hub-card'><div class='hub-icon'>👥</div>"
-            "<div class='hub-title'>Duty Roster & Fairness</div>"
-            "<div class='hub-desc'>Verify exact Professor/Assistant Professor quotas, audit TA balance, and download individual duty orders.</div></div>",
+            f"<div class='hub-card' style='--hub-accent:#A855F7; --hub-glow:rgba(168,85,247,0.16);'>"
+            f"<div class='hub-top'><div class='hub-icon'>{svg_users}</div><span class='hub-tag'>MODULE 03 • QUOTAS</span></div>"
+            f"<div><div class='hub-title'>Duty Roster & Fairness</div>"
+            f"<div class='hub-desc'>Verify exact Professor quotas, audit TA balance, and download individual duty charts.</div></div></div>",
             unsafe_allow_html=True,
         )
         if st.button("Open Duty Roster  →", use_container_width=True, key="hub_go_ros"):
@@ -1673,18 +1764,20 @@ if admin_page == "Overview":
     r2c1, r2c2 = st.columns(2, gap="large")
     with r2c1:
         st.markdown(
-            "<div class='hub-card'><div class='hub-icon'>⚡</div>"
-            "<div class='hub-title'>Emergency & Policy Center</div>"
-            "<div class='hub-desc'>Simulate sudden teacher absences, room closures, or day suspensions—with live Before → After diffs and interactive constraint extension.</div></div>",
+            f"<div class='hub-card' style='--hub-accent:#F59E0B; --hub-glow:rgba(245,158,11,0.16);'>"
+            f"<div class='hub-top'><div class='hub-icon'>{svg_bolt}</div><span class='hub-tag'>MODULE 04 • LIVE REPAIR</span></div>"
+            f"<div><div class='hub-title'>Emergency & Policy Center</div>"
+            f"<div class='hub-desc'>Simulate teacher absences, room closures, or day suspensions with Before → After diffs and constraint extensions.</div></div></div>",
             unsafe_allow_html=True,
         )
         if st.button("Open Emergency Center  →", use_container_width=True, key="hub_go_em"):
             nav_go("admin_page", "Emergency")
     with r2c2:
         st.markdown(
-            "<div class='hub-card'><div class='hub-icon'>📦</div>"
-            "<div class='hub-title'>Exports & Data Studio</div>"
-            "<div class='hub-desc'>Export branded PDFs (Seating, Attendance, Duty Charts, Dept Schedules), Excel workbooks, upload CSV/ZIP datasets, or swap the institute logo.</div></div>",
+            f"<div class='hub-card' style='--hub-accent:#10B981; --hub-glow:rgba(16,185,129,0.16);'>"
+            f"<div class='hub-top'><div class='hub-icon'>{svg_box}</div><span class='hub-tag'>MODULE 05 • STUDIO</span></div>"
+            f"<div><div class='hub-title'>Exports & Data Studio</div>"
+            f"<div class='hub-desc'>Download branded PDFs and Excel workbooks, upload CSV/ZIP datasets, or customize the institute crest.</div></div></div>",
             unsafe_allow_html=True,
         )
         if st.button("Open Export Studio  →", use_container_width=True, key="hub_go_exp"):
