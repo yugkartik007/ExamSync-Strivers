@@ -29,6 +29,7 @@ from diff_and_relax import (
 )
 from classroom_3d import render_3d_classroom
 from landing_3d import render_spatial_front_page
+from liquid_glass import inject_liquid_glass_theme
 from contributors import render_contributors_section
 
 DATA_DIR = Path("data")
@@ -161,17 +162,27 @@ def get_dept_colors(dept_code) -> tuple[str, str, str]:
 
 
 def render_dept_key_bar() -> None:
-    """Renders a sleek horizontal inline department legend bar (keeps the sidebar clutter-free)."""
+    """Renders a compact, interactive Liquid Glass branch dock with hover tooltips."""
+    full_names = {
+        "CSE": "Computer Science & Engg",
+        "IT": "Information Technology",
+        "ECE": "Electronics & Comm.",
+        "EE": "Electrical Engg",
+        "ME": "Mechanical Engg",
+        "CE": "Civil Engg",
+        "CH": "Chemical Engg",
+        "BT": "Biotechnology",
+    }
     pills = "".join(
-        f"<span style='display:inline-flex; align-items:center; gap:6px; background:{bg}; color:{fg}; "
-        f"border:1px solid {bd}; padding:4px 11px; border-radius:999px; font-family:JetBrains Mono,monospace; "
-        f"font-size:11px; font-weight:700;'><span style='width:6px; height:6px; border-radius:50%; background:{bd};'></span>{d}</span>"
+        f"<span class='dept-pill' title='{full_names.get(d, d)}' "
+        f"style='--dp-bg:{bg}; --dp-fg:{fg}; --dp-bd:{bd};'>"
+        f"<span class='dept-dot'></span>{d}</span>"
         for d, (bg, fg, bd) in DEPT_PALETTE.items()
     )
     st.markdown(
-        f"<div class='dept-bar'>"
-        f"<span class='dept-bar-label'>BRANCH KEY</span>"
-        f"<div style='display:flex; flex-wrap:wrap; gap:8px;'>{pills}</div>"
+        f"<div class='dept-dock'>"
+        f"<span class='dept-dock-label'>BRANCHES</span>"
+        f"<div class='dept-dock-pills'>{pills}</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -1302,6 +1313,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+inject_liquid_glass_theme()
 has_outputs = (OUT_DIR / "validation_report.json").exists()
 
 
@@ -1566,7 +1578,7 @@ if st.session_state.get("auth_role") == "student":
         <div class="page-hero">
             <div>
                 <div class="hero-kicker"><b>STUDENT PORTAL</b> • {stu_dept} (SEMESTER {stu_sem})</div>
-                <h1 class="hero-title">Welcome, <span>{student_id}</span></h1>
+                <div class="hero-title">Welcome, <span>{student_id}</span></div>
                 <div class="hero-sub">Download your verified hall ticket, scan to save on mobile, or inspect your seat assignments.</div>
             </div>
             <div class="status-chip"><span class="beacon-dot"></span> {acc_label.upper()}</div>
@@ -1608,34 +1620,33 @@ if st.session_state.get("auth_role") == "student":
 
         left_info, right_qr = st.columns([2.1, 1], gap="large")
         with left_info:
-            st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-            st.markdown(f"#### Official Admit Pass — `{student_id}`")
-            st.caption("Carry this PDF alongside your Institute ID card. Every seat and room is solver-verified.")
-            st.download_button(
-                f"Download Admit Card PDF ({student_id})",
-                data=admit_pdf_bytes,
-                file_name=f"ExamSync_Admit_Card_{student_id}.pdf",
-                mime="application/pdf",
-                type="primary",
-                use_container_width=True,
-                key="stu_main_admit_dl",
-            )
-            st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
-            c_redir1, c_redir2 = st.columns(2, gap="medium")
-            if c_redir1.button("Locate My Seat in 3D  →", use_container_width=True):
-                nav_go("student_page", "3D Locator")
-            if c_redir2.button("Open Full Timetable  →", use_container_width=True):
-                nav_go("student_page", "Timetable")
-            st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
-            with st.expander("QR Network Settings"):
-                qr_portal_input = st.text_input(
-                    "Same-Network Portal Base URL",
-                    value=qr_portal_base,
-                    key="stu_qr_base_url",
-                ).rstrip("/")
-                qr_target_url = f"{qr_portal_input}/?admit_student={quote(str(student_id))}"
-                st.caption(f"QR Link: `{qr_target_url}`")
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown(f"#### Official Admit Pass — `{student_id}`")
+                st.caption("Carry this PDF alongside your Institute ID card. Every seat and room is solver-verified.")
+                st.download_button(
+                    f"Download Admit Card PDF ({student_id})",
+                    data=admit_pdf_bytes,
+                    file_name=f"ExamSync_Admit_Card_{student_id}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True,
+                    key="stu_main_admit_dl",
+                )
+                st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
+                c_redir1, c_redir2 = st.columns(2, gap="medium")
+                if c_redir1.button("Locate My Seat in 3D  →", use_container_width=True):
+                    nav_go("student_page", "3D Locator")
+                if c_redir2.button("Open Full Timetable  →", use_container_width=True):
+                    nav_go("student_page", "Timetable")
+                st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
+                with st.expander("QR Network Settings"):
+                    qr_portal_input = st.text_input(
+                        "Same-Network Portal Base URL",
+                        value=qr_portal_base,
+                        key="stu_qr_base_url",
+                    ).rstrip("/")
+                    qr_target_url = f"{qr_portal_input}/?admit_student={quote(str(student_id))}"
+                    st.caption(f"QR Link: `{qr_target_url}`")
 
         with right_qr:
             qr_b64 = base64.b64encode(generate_qr_png_bytes(qr_target_url)).decode("utf-8")
@@ -1678,7 +1689,7 @@ if st.session_state.get("auth_role") == "student":
         <div class="page-hero">
             <div>
                 <div class="hero-kicker"><b>STUDENT PORTAL</b> • TIMETABLE</div>
-                <h1 class="hero-title">Exam <span>Timetable</span></h1>
+                <div class="hero-title">Exam <span>Timetable</span></div>
                 <div class="hero-sub">Inspect your enrolled dates or download the complete {stu_dept} department schedule PDF.</div>
             </div>
             <div class="status-chip"><span class="beacon-dot"></span> {stu_dept} • SEM {stu_sem}</div>
@@ -1732,7 +1743,7 @@ if st.session_state.get("auth_role") == "student":
         <div class="page-hero">
             <div>
                 <div class="hero-kicker"><b>STUDENT PORTAL</b> • 3D DIGITAL TWIN</div>
-                <h1 class="hero-title">3D Seat <span>Locator</span></h1>
+                <div class="hero-title">3D Seat <span>Locator</span></div>
                 <div class="hero-sub">Preview your exact examination room and spotlight your desk before exam day.</div>
             </div>
             <div class="status-chip"><span class="beacon-dot"></span> INTERACTIVE 3D HALL</div>
@@ -1953,7 +1964,7 @@ if admin_page == "Overview":
             </div>
         </div>
         <div class="artist-footer-strip">
-            <div>25.4920° N, 81.8639° E  //  PRAYAGRAJ</div>
+            <div>MNNIT ALLAHABAD  //  EXAMINATION STUDIO</div>
             <div>{footer_right}</div>
         </div>
     </div>
@@ -2065,7 +2076,7 @@ elif admin_page == "Timetable":
     <div class="page-hero">
         <div>
             <div class="hero-kicker"><b>WORKSPACE 01</b> • ACADEMIC SCHEDULING</div>
-            <h1 class="hero-title">Timetable & <span>Admit Cards</span></h1>
+            <div class="hero-title">Timetable & <span>Admit Cards</span></div>
             <div class="hero-sub">Inspect clash-free session tracks, filter the master course ledger, or issue QR-enabled student hall tickets.</div>
         </div>
         <div class="status-chip"><span class="beacon-dot"></span> CLASH-FREE TIMETABLE</div>
@@ -2229,7 +2240,7 @@ elif admin_page == "Classrooms":
     <div class="page-hero">
         <div>
             <div class="hero-kicker"><b>WORKSPACE 02</b> • SPATIAL SEATING ENGINE</div>
-            <h1 class="hero-title">3D Classroom <span>Explorer</span></h1>
+            <div class="hero-title">3D Classroom <span>Explorer</span></div>
             <div class="hero-sub">Inspect real-portrait 3D seating plans, isolate branches or PwD seats, and print room-wise branch attendance sheets.</div>
         </div>
         <div class="status-chip"><span class="beacon-dot"></span> REALISTIC 3D DIGITAL TWIN</div>
@@ -2384,7 +2395,7 @@ elif admin_page == "Roster":
     <div class="page-hero">
         <div>
             <div class="hero-kicker"><b>WORKSPACE 03</b> • INVIGILATION STAFFING</div>
-            <h1 class="hero-title">Duty <span>Roster</span> & Fairness</h1>
+            <div class="hero-title">Duty <span>Roster</span> & Fairness</div>
             <div class="hero-sub">Audit exact faculty regular/reserve quotas, TA workload balance, and export individual duty orders.</div>
         </div>
         <div class="status-chip"><span class="beacon-dot"></span> EXACT QUOTA COMPLIANCE</div>
@@ -2398,31 +2409,30 @@ elif admin_page == "Roster":
         pers_df = pd.read_csv(DATA_DIR / "personnel.csv")
         roster["Role Label"] = roster["role"].map(ROLE_LABELS).fillna(roster["role"])
 
-        st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-        dl_c1, dl_c2, dl_c3 = st.columns([1.4, 1.1, 1.1], gap="large")
-        with dl_c1:
-            indiv_opts = [f"{r.person_id} — {r.designation} ({r.department})" for r in pers_df.sort_values("person_id").itertuples()]
-            sel_indiv_id = st.selectbox("Individual Invigilator / TA Duty Chart", indiv_opts, key="tab3_indiv_pers").split(" — ")[0]
-        with dl_c2:
-            st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-            st.download_button(
-                f"Download Individual PDF ({sel_indiv_id})",
-                data=build_individual_invigilator_pdf(str(DATA_DIR), str(OUT_DIR), person_id=sel_indiv_id),
-                file_name=f"ExamSync_Duty_Chart_{sel_indiv_id}.pdf",
-                mime="application/pdf",
-                type="primary",
-                use_container_width=True,
-            )
-        with dl_c3:
-            st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-            st.download_button(
-                "Download Master Roster PDF",
-                data=build_duty_roster_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
-                file_name="ExamSync_Faculty_Invigilator_Duty_Roster.pdf",
-                mime="application/pdf",
-                use_container_width=True,
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            dl_c1, dl_c2, dl_c3 = st.columns([1.4, 1.1, 1.1], gap="large")
+            with dl_c1:
+                indiv_opts = [f"{r.person_id} — {r.designation} ({r.department})" for r in pers_df.sort_values("person_id").itertuples()]
+                sel_indiv_id = st.selectbox("Individual Invigilator / TA Duty Chart", indiv_opts, key="tab3_indiv_pers").split(" — ")[0]
+            with dl_c2:
+                st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                st.download_button(
+                    f"Download Individual PDF ({sel_indiv_id})",
+                    data=build_individual_invigilator_pdf(str(DATA_DIR), str(OUT_DIR), person_id=sel_indiv_id),
+                    file_name=f"ExamSync_Duty_Chart_{sel_indiv_id}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True,
+                )
+            with dl_c3:
+                st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                st.download_button(
+                    "Download Master Roster PDF",
+                    data=build_duty_roster_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
+                    file_name="ExamSync_Faculty_Invigilator_Duty_Roster.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                )
 
         r_mode = st.radio("Roster View", ["Quota & Fairness Audit", "Slot Duty Schedule"], horizontal=True, label_visibility="collapsed")
         st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
@@ -2505,7 +2515,7 @@ elif admin_page == "Emergency":
     <div class="page-hero">
         <div>
             <div class="hero-kicker"><b>WORKSPACE 04</b> • LIVE RESILIENCE & RULES</div>
-            <h1 class="hero-title">Emergency & <span>Policy Center</span></h1>
+            <div class="hero-title">Emergency & <span>Policy Center</span></div>
             <div class="hero-sub">Inject real-world disruptions, inspect every Before → After change, and interactively extend constraints if resources run short.</div>
         </div>
         <div class="status-chip"><span class="beacon-dot"></span> LIVE REPAIR ENGINE</div>
@@ -2598,57 +2608,56 @@ elif admin_page == "Emergency":
     em_tab1, em_tab2, em_tab3 = st.tabs(["Emergency Disruption Simulator", "Policy, Calendar & Rooms", "Audit Report"])
 
     with em_tab1:
-        st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-        st.markdown("#### Simulate a Live Disruption")
-        st.caption("Mark a teacher unavailable, close a classroom, or suspend an exam day—ExamSync repairs the plan and highlights every change.")
-        sc1, sc2, sc3 = st.columns(3, gap="large")
-        d_type = sc1.selectbox(
-            "Disruption Type",
-            ["Faculty or TA Unavailable", "Classroom Closed", "Entire Exam Day Suspended (Emergency Closure)"],
-        )
-        slots_csv = pd.read_csv(DATA_DIR / "slots.csv")
-        if d_type == "Entire Exam Day Suspended (Emergency Closure)":
-            d_date = sc2.selectbox("Affected Exam Date", sorted(slots_csv["date"].astype(str).unique()), key="dis_date")
-            d_slot, d_id = None, d_date
-            sc3.info("All exams on this date will be rescheduled.")
-        else:
-            d_slot = sc2.selectbox("Affected Session Slot", slots_csv["slot_id"].tolist(), key="dis_slot")
-            if d_type == "Faculty or TA Unavailable":
-                d_id = sc3.selectbox("Personnel ID", pd.read_csv(DATA_DIR / "personnel.csv")["person_id"].tolist())
+        with st.container(border=True):
+            st.markdown("#### Simulate a Live Disruption")
+            st.caption("Mark a teacher unavailable, close a classroom, or suspend an exam day—ExamSync repairs the plan and highlights every change.")
+            sc1, sc2, sc3 = st.columns(3, gap="large")
+            d_type = sc1.selectbox(
+                "Disruption Type",
+                ["Faculty or TA Unavailable", "Classroom Closed", "Entire Exam Day Suspended (Emergency Closure)"],
+            )
+            slots_csv = pd.read_csv(DATA_DIR / "slots.csv")
+            if d_type == "Entire Exam Day Suspended (Emergency Closure)":
+                d_date = sc2.selectbox("Affected Exam Date", sorted(slots_csv["date"].astype(str).unique()), key="dis_date")
+                d_slot, d_id = None, d_date
+                sc3.info("All exams on this date will be rescheduled.")
             else:
-                d_id = sc3.selectbox("Room Number", pd.read_csv(DATA_DIR / "rooms.csv")["room_id"].tolist())
+                d_slot = sc2.selectbox("Affected Session Slot", slots_csv["slot_id"].tolist(), key="dis_slot")
+                if d_type == "Faculty or TA Unavailable":
+                    d_id = sc3.selectbox("Personnel ID", pd.read_csv(DATA_DIR / "personnel.csv")["person_id"].tolist())
+                else:
+                    d_id = sc3.selectbox("Room Number", pd.read_csv(DATA_DIR / "rooms.csv")["room_id"].tolist())
 
-        st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
-        if st.button("Inject Disruption & Re-Optimize", type="primary", use_container_width=True):
-            pre_snapshot = capture_schedule_snapshot(OUT_DIR)
-            trigger_label = f"{d_type}: {d_id}" + (f" in {d_slot}" if d_slot else "")
-            st.session_state["pending_snapshot"] = pre_snapshot
-            st.session_state["pending_trigger"] = trigger_label
+            st.markdown("<div class='spacer-sm'></div>", unsafe_allow_html=True)
+            if st.button("Inject Disruption & Re-Optimize", type="primary", use_container_width=True):
+                pre_snapshot = capture_schedule_snapshot(OUT_DIR)
+                trigger_label = f"{d_type}: {d_id}" + (f" in {d_slot}" if d_slot else "")
+                st.session_state["pending_snapshot"] = pre_snapshot
+                st.session_state["pending_trigger"] = trigger_label
 
-            if d_type == "Faculty or TA Unavailable":
-                pa = pd.read_csv(DATA_DIR / "personnel_availability.csv")
-                pa.loc[(pa["person_id"] == d_id) & (pa["slot_id"] == d_slot), "available"] = 0
-                pa.to_csv(DATA_DIR / "personnel_availability.csv", index=False)
-            elif d_type == "Classroom Closed":
-                ra = pd.read_csv(DATA_DIR / "room_availability.csv")
-                ra.loc[(ra["room_id"] == d_id) & (ra["slot_id"] == d_slot), "available"] = 0
-                ra.to_csv(DATA_DIR / "room_availability.csv", index=False)
-            else:
-                days_f = DATA_DIR / "exam_days.csv"
-                days_df = pd.read_csv(days_f)
-                days_df.loc[days_df["date"].astype(str) == str(d_id), "is_exam_day"] = 0
-                days_df.to_csv(days_f, index=False)
-                rebuild_window_and_availability(str(DATA_DIR))
+                if d_type == "Faculty or TA Unavailable":
+                    pa = pd.read_csv(DATA_DIR / "personnel_availability.csv")
+                    pa.loc[(pa["person_id"] == d_id) & (pa["slot_id"] == d_slot), "available"] = 0
+                    pa.to_csv(DATA_DIR / "personnel_availability.csv", index=False)
+                elif d_type == "Classroom Closed":
+                    ra = pd.read_csv(DATA_DIR / "room_availability.csv")
+                    ra.loc[(ra["room_id"] == d_id) & (ra["slot_id"] == d_slot), "available"] = 0
+                    ra.to_csv(DATA_DIR / "room_availability.csv", index=False)
+                else:
+                    days_f = DATA_DIR / "exam_days.csv"
+                    days_df = pd.read_csv(days_f)
+                    days_df.loc[days_df["date"].astype(str) == str(d_id), "is_exam_day"] = 0
+                    days_df.to_csv(days_f, index=False)
+                    rebuild_window_and_availability(str(DATA_DIR))
 
-            with st.spinner("Repairing schedule & computing diff..."):
-                res = solve_examsync(str(DATA_DIR), str(OUT_DIR))
-                st.session_state["last_result"] = res
-                if res.get("status") != "INFEASIBLE":
-                    st.session_state["schedule_diff"] = compute_schedule_diff(pre_snapshot, OUT_DIR, trigger_reason=trigger_label)
-                    st.session_state["pending_snapshot"] = None
-                    st.session_state["pending_trigger"] = None
-            st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
+                with st.spinner("Repairing schedule & computing diff..."):
+                    res = solve_examsync(str(DATA_DIR), str(OUT_DIR))
+                    st.session_state["last_result"] = res
+                    if res.get("status") != "INFEASIBLE":
+                        st.session_state["schedule_diff"] = compute_schedule_diff(pre_snapshot, OUT_DIR, trigger_reason=trigger_label)
+                        st.session_state["pending_snapshot"] = None
+                        st.session_state["pending_trigger"] = None
+                st.rerun()
 
     with em_tab2:
         p_left, p_right = st.columns([1.2, 1], gap="large")
@@ -2709,7 +2718,7 @@ else:
     <div class="page-hero">
         <div>
             <div class="hero-kicker"><b>WORKSPACE 05</b> • PUBLISHING & DATA MANAGEMENT</div>
-            <h1 class="hero-title">Exports & <span>Data Studio</span></h1>
+            <div class="hero-title">Exports & <span>Data Studio</span></div>
             <div class="hero-sub">Download print-ready branded PDFs and Excel workbooks, upload new datasets, or customize your institute crest.</div>
         </div>
         <div class="status-chip"><span class="beacon-dot"></span> BRANDED PDF ENGINE</div>
@@ -2722,21 +2731,20 @@ else:
         if not has_outputs:
             st.info("Run the 3-Stage Optimizer first to unlock PDF and Excel exports.")
         else:
-            st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-            e1, e2 = st.columns([2, 1], gap="large")
-            with e1:
-                st.markdown("#### Complete Multi-Sheet Excel Workbook")
-                st.caption("Includes formatted Timetable, Room Occupancy, Seating Plan, Duty Roster, and Validation Summary.")
-            with e2:
-                st.download_button(
-                    "Export Excel Workbook (.xlsx)",
-                    data=build_clean_excel_workbook(str(DATA_DIR), str(OUT_DIR)),
-                    file_name="ExamSync_Schedule.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    use_container_width=True,
-                )
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                e1, e2 = st.columns([2, 1], gap="large")
+                with e1:
+                    st.markdown("#### Complete Multi-Sheet Excel Workbook")
+                    st.caption("Includes formatted Timetable, Room Occupancy, Seating Plan, Duty Roster, and Validation Summary.")
+                with e2:
+                    st.download_button(
+                        "Export Excel Workbook (.xlsx)",
+                        data=build_clean_excel_workbook(str(DATA_DIR), str(OUT_DIR)),
+                        file_name="ExamSync_Schedule.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                        use_container_width=True,
+                    )
 
             st.markdown("#### Print-Ready Branded PDF Plans")
             st.caption("Your active institute logo is permanently embedded on every generated PDF.")
@@ -2744,136 +2752,128 @@ else:
 
             p1, p2 = st.columns(2, gap="large")
             with p1:
-                st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-                st.markdown("##### 1. Student Seating Plan (Notice Board)")
-                st.caption("Landscape room-by-room bench layouts with branch colors and PwD markers.")
-                st.download_button(
-                    "Download Seating Plan PDF",
-                    data=build_seating_plan_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
-                    file_name="ExamSync_Student_Seating_Plan.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.markdown("##### 1. Student Seating Plan (Notice Board)")
+                    st.caption("Landscape room-by-room bench layouts with branch colors and PwD markers.")
+                    st.download_button(
+                        "Download Seating Plan PDF",
+                        data=build_seating_plan_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
+                        file_name="ExamSync_Student_Seating_Plan.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
 
-                st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-                st.markdown("##### 2. Master Faculty & TA Duty Roster")
-                st.caption("1 slot per page, sorted into 3 clean columns: TA, PROF, and ASST PROF.")
-                st.download_button(
-                    "Download Master Duty Roster PDF",
-                    data=build_duty_roster_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
-                    file_name="ExamSync_Faculty_Invigilator_Plan.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.markdown("##### 2. Master Faculty & TA Duty Roster")
+                    st.caption("1 slot per page, sorted into 3 clean columns: TA, PROF, and ASST PROF.")
+                    st.download_button(
+                        "Download Master Duty Roster PDF",
+                        data=build_duty_roster_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter="ALL"),
+                        file_name="ExamSync_Faculty_Invigilator_Plan.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
 
-                st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-                st.markdown("##### 3. Individual Invigilator Duty Chart")
-                pers_sb = pd.read_csv(DATA_DIR / "personnel.csv").sort_values("person_id")
-                pers_opts = [f"{r.person_id} — {r.designation} ({r.department})" for r in pers_sb.itertuples()]
-                chosen_pers_id = st.selectbox("Select Invigilator / TA", pers_opts, key="exp_indiv_pers").split(" — ")[0]
-                st.download_button(
-                    f"Download Duty Chart ({chosen_pers_id})",
-                    data=build_individual_invigilator_pdf(str(DATA_DIR), str(OUT_DIR), person_id=chosen_pers_id),
-                    file_name=f"ExamSync_Duty_Chart_{chosen_pers_id}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.markdown("##### 3. Individual Invigilator Duty Chart")
+                    pers_sb = pd.read_csv(DATA_DIR / "personnel.csv").sort_values("person_id")
+                    pers_opts = [f"{r.person_id} — {r.designation} ({r.department})" for r in pers_sb.itertuples()]
+                    chosen_pers_id = st.selectbox("Select Invigilator / TA", pers_opts, key="exp_indiv_pers").split(" — ")[0]
+                    st.download_button(
+                        f"Download Duty Chart ({chosen_pers_id})",
+                        data=build_individual_invigilator_pdf(str(DATA_DIR), str(OUT_DIR), person_id=chosen_pers_id),
+                        file_name=f"ExamSync_Duty_Chart_{chosen_pers_id}.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
 
             with p2:
-                st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-                st.markdown("##### 4. Room-Wise Attendance Sheets (Branch-Wise)")
-                st.caption("Registration numbers grouped by branch with Answer Booklet & Signature columns.")
-                slots_for_att = pd.read_csv(DATA_DIR / "slots.csv")["slot_id"].astype(str).tolist()
-                att_slot = st.selectbox("Session Scope", ["All Sessions"] + slots_for_att, key="exp_att_slot")
-                sel_att_slot = "ALL" if att_slot == "All Sessions" else att_slot
-                st.download_button(
-                    "Download Attendance Sheets PDF",
-                    data=build_room_attendance_sheet_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter=sel_att_slot, room_filter="ALL"),
-                    file_name=f"ExamSync_Attendance_Sheets_{sel_att_slot}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.markdown("##### 4. Room-Wise Attendance Sheets (Branch-Wise)")
+                    st.caption("Registration numbers grouped by branch with Answer Booklet & Signature columns.")
+                    slots_for_att = pd.read_csv(DATA_DIR / "slots.csv")["slot_id"].astype(str).tolist()
+                    att_slot = st.selectbox("Session Scope", ["All Sessions"] + slots_for_att, key="exp_att_slot")
+                    sel_att_slot = "ALL" if att_slot == "All Sessions" else att_slot
+                    st.download_button(
+                        "Download Attendance Sheets PDF",
+                        data=build_room_attendance_sheet_pdf(str(DATA_DIR), str(OUT_DIR), slot_filter=sel_att_slot, room_filter="ALL"),
+                        file_name=f"ExamSync_Attendance_Sheets_{sel_att_slot}.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
 
-                st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-                st.markdown("##### 5. Department & Year-Wise Exam Schedule")
-                st.caption("1 department per page, grouped cleanly by Academic Year.")
-                tt_for_dept = pd.read_csv(OUT_DIR / "daywise_course_timetable.csv")
-                dept_choice = st.selectbox(
-                    "Department Scope",
-                    ["All Departments (1 Dept / Page)"] + sorted(tt_for_dept["department"].unique()),
-                    key="exp_dept_scope",
-                )
-                selected_dept = "ALL" if dept_choice.startswith("All") else dept_choice
-                st.download_button(
-                    "Download Dept & Year-Wise PDF",
-                    data=build_department_yearwise_schedule_pdf(str(DATA_DIR), str(OUT_DIR), dept_filter=selected_dept),
-                    file_name=f"ExamSync_Department_Schedule_{selected_dept}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.markdown("##### 5. Department & Year-Wise Exam Schedule")
+                    st.caption("1 department per page, grouped cleanly by Academic Year.")
+                    tt_for_dept = pd.read_csv(OUT_DIR / "daywise_course_timetable.csv")
+                    dept_choice = st.selectbox(
+                        "Department Scope",
+                        ["All Departments (1 Dept / Page)"] + sorted(tt_for_dept["department"].unique()),
+                        key="exp_dept_scope",
+                    )
+                    selected_dept = "ALL" if dept_choice.startswith("All") else dept_choice
+                    st.download_button(
+                        "Download Dept & Year-Wise PDF",
+                        data=build_department_yearwise_schedule_pdf(str(DATA_DIR), str(OUT_DIR), dept_filter=selected_dept),
+                        file_name=f"ExamSync_Department_Schedule_{selected_dept}.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
 
     with ex_tab2:
         u1, u2 = st.columns([1.4, 1], gap="large")
         with u1:
-            st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-            st.markdown("#### Upload New CSV or ZIP Dataset")
-            st.caption("Drop individual CSV files or a single ZIP archive—then run the optimizer.")
-            uploaded = st.file_uploader("Upload CSVs or ZIP", type=["csv", "zip"], accept_multiple_files=True)
-            if uploaded:
-                for f in uploaded:
-                    if f.name.endswith(".zip"):
-                        with zipfile.ZipFile(io.BytesIO(f.read())) as zf:
-                            for m in zf.namelist():
-                                if m.endswith(".csv") and not m.startswith("__MACOSX"):
-                                    (DATA_DIR / Path(m).name).write_bytes(zf.read(m))
-                    else:
-                        (DATA_DIR / f.name).write_bytes(f.read())
-                st.success("Dataset loaded into `data/`. Click Run 3-Stage Optimizer to solve.")
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("#### Upload New CSV or ZIP Dataset")
+                st.caption("Drop individual CSV files or a single ZIP archive—then run the optimizer.")
+                uploaded = st.file_uploader("Upload CSVs or ZIP", type=["csv", "zip"], accept_multiple_files=True)
+                if uploaded:
+                    for f in uploaded:
+                        if f.name.endswith(".zip"):
+                            with zipfile.ZipFile(io.BytesIO(f.read())) as zf:
+                                for m in zf.namelist():
+                                    if m.endswith(".csv") and not m.startswith("__MACOSX"):
+                                        (DATA_DIR / Path(m).name).write_bytes(zf.read(m))
+                        else:
+                            (DATA_DIR / f.name).write_bytes(f.read())
+                    st.success("Dataset loaded into `data/`. Click Run 3-Stage Optimizer to solve.")
         with u2:
-            st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-            st.markdown("#### Restore Clean Baseline")
-            st.caption("Undo all disruptions, uploads, or policy edits in one click.")
-            if BACKUP_DIR.exists():
-                if st.button("Reset Clean Dataset & Re-Solve", type="primary", use_container_width=True):
-                    for csv_file in BACKUP_DIR.glob("*.csv"):
-                        shutil.copy2(csv_file, DATA_DIR / csv_file.name)
-                    st.session_state["last_result"] = solve_examsync(str(DATA_DIR), str(OUT_DIR))
-                    st.session_state.pop("schedule_diff", None)
-                    st.session_state.pop("pending_snapshot", None)
-                    st.session_state.pop("pending_trigger", None)
-                    st.toast("Clean baseline restored", icon="⚡")
-                    st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("#### Restore Clean Baseline")
+                st.caption("Undo all disruptions, uploads, or policy edits in one click.")
+                if BACKUP_DIR.exists():
+                    if st.button("Reset Clean Dataset & Re-Solve", type="primary", use_container_width=True):
+                        for csv_file in BACKUP_DIR.glob("*.csv"):
+                            shutil.copy2(csv_file, DATA_DIR / csv_file.name)
+                        st.session_state["last_result"] = solve_examsync(str(DATA_DIR), str(OUT_DIR))
+                        st.session_state.pop("schedule_diff", None)
+                        st.session_state.pop("pending_snapshot", None)
+                        st.session_state.pop("pending_trigger", None)
+                        st.toast("Clean baseline restored", icon="⚡")
+                        st.rerun()
 
     with ex_tab3:
         b1, b2 = st.columns([1.4, 1], gap="large")
         with b1:
-            st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-            st.markdown("#### Upload Institute Logo")
-            st.caption("Immediately updates the intro screen, login portal, QR portal, and all generated PDFs.")
-            uploaded_logo = st.file_uploader("Upload PNG or JPG Crest", type=["png", "jpg", "jpeg"], key="institute_logo_uploader")
-            if uploaded_logo is not None:
-                raw_bytes = uploaded_logo.getvalue()
-                logo_hash = hashlib.md5(raw_bytes).hexdigest()
-                if st.session_state.get("last_logo_hash") != logo_hash:
-                    PILImage.open(io.BytesIO(raw_bytes)).convert("RGBA").save(CUSTOM_LOGO_PATH, format="PNG")
-                    st.session_state["last_logo_hash"] = logo_hash
-                    st.toast("Institute logo updated!", icon="🏛️")
-                    st.rerun()
-                st.success("Custom institute logo is active.")
-            if CUSTOM_LOGO_PATH.exists():
-                if st.button("Reset Default MNNIT Logo", use_container_width=True):
-                    CUSTOM_LOGO_PATH.unlink(missing_ok=True)
-                    st.session_state.pop("last_logo_hash", None)
-                    st.toast("Default logo restored", icon="⚡")
-                    st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("#### Upload Institute Logo")
+                st.caption("Immediately updates the intro screen, login portal, QR portal, and all generated PDFs.")
+                uploaded_logo = st.file_uploader("Upload PNG or JPG Crest", type=["png", "jpg", "jpeg"], key="institute_logo_uploader")
+                if uploaded_logo is not None:
+                    raw_bytes = uploaded_logo.getvalue()
+                    logo_hash = hashlib.md5(raw_bytes).hexdigest()
+                    if st.session_state.get("last_logo_hash") != logo_hash:
+                        PILImage.open(io.BytesIO(raw_bytes)).convert("RGBA").save(CUSTOM_LOGO_PATH, format="PNG")
+                        st.session_state["last_logo_hash"] = logo_hash
+                        st.toast("Institute logo updated!", icon="🏛️")
+                        st.rerun()
+                    st.success("Custom institute logo is active.")
+                if CUSTOM_LOGO_PATH.exists():
+                    if st.button("Reset Default MNNIT Logo", use_container_width=True):
+                        CUSTOM_LOGO_PATH.unlink(missing_ok=True)
+                        st.session_state.pop("last_logo_hash", None)
+                        st.toast("Default logo restored", icon="⚡")
+                        st.rerun()
         with b2:
             st.markdown(
                 f"<div class='glass-panel' style='text-align:center;'>"
