@@ -2,6 +2,7 @@ import io
 import json
 from pathlib import Path
 import pandas as pd
+import qrcode
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
@@ -31,8 +32,11 @@ DEPT_PDF_COLORS = {
 }
 
 
-def _get_mnnit_pdf_logo(width_mm: float = 14, height_mm: float = 14):
+def _get_institute_logo_path() -> Path | None:
+    """Returns the active institute logo path, prioritizing user-uploaded institute_logo.png."""
     candidates = [
+        BASE_DIR / "institute_logo.png",
+        Path("institute_logo.png"),
         BASE_DIR / "mnnit_logo.png",
         Path("mnnit_logo.png"),
         BASE_DIR / "mnnit_logo.jpg",
@@ -40,18 +44,688 @@ def _get_mnnit_pdf_logo(width_mm: float = 14, height_mm: float = 14):
     ]
     for p in candidates:
         if p.exists():
-            img = Image(str(p), width=width_mm * mm, height=height_mm * mm)
-            img.hAlign = "CENTER"
-            return img
+            return p
     return None
+
+
+def _get_mnnit_pdf_logo(width_mm: float = 14, height_mm: float = 14):
+    """Loads the active institute logo proportionally as a ReportLab Image flowable."""
+    p = _get_institute_logo_path()
+    if p is not None:
+        img = Image(str(p), width=width_mm * mm, height=height_mm * mm, kind="proportional")
+        img.hAlign = "CENTER"
+        return img
+    return None
+
+
+def generate_qr_png_bytes(payload: str) -> bytes:
+    """Generates a crisp PNG QR code from a URL or verification string."""
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(payload)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#09090B", back_color="#FFFFFF")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def build_student_admit_card_pdf(
+    data_dir: str,
+    out_dir: str,
+    student_id: str,
+    qr_payload: str = "",
+) -> bytes:
+    """Generates a printable individual Student Admit Card PDF with institute logo and embedded QR code."""
+    d_path, o_path = Path(data_dir), Path(out_dir)
+    tt_df = pd.read_csv(o_path / "daywise_course_timetable.csv")
+    sp_df = pd.read_csv(o_path / "seating_plan.csv")
+    rooms_df = pd.read_csv(d_path / "rooms.csv")
+    room_lookup = rooms_df.set_index("room_id").to_dict(orient="index")
+
+    stu_exams = (
+        sp_df[sp_df["student_id"].astype(str) == str(student_id)]
+        .merge(tt_df[["exam_id", "subject_name", "date", "start_time", "end_time"]], on="exam_id")
+        .sort_values(["date", "start_time", "exam_id"])
+        .reset_index(drop=True)
+    )
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "AdmitTitle",
+        parent=styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=14,
+        leading=17,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=2,
+    )
+    sub_style = ParagraphStyle(
+        "AdmitSub",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor("#475569"),
+    )
+    meta_style = ParagraphStyle(
+        "AdmitMeta",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9.2,
+        leading=13,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    note_style = ParagraphStyle(
+        "AdmitNote",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.2,
+        leading=11.5,
+        textColor=colors.HexColor("#334155"),
+    )
+
+    story = []
+
+    if stu_exams.empty:
+        story.append(Paragraph(f"No scheduled examinations found for Student ID: {student_id}", title_style))
+        doc.build(story)
+        buf.seek(0)
+        return buf.getvalue()
+
+    r0 = stu_exams.iloc[0]
+    dept = str(r0["department"])
+    sem = str(r0["semester"])
+    pwd_txt = "Ground Floor Priority (PwD)" if int(r0["requires_ground_floor"]) == 1 else "Standard Access"
+
+    qr_content = qr_payload.strip() or (
+        f"ExamSync Admit Card | RegNo: {student_id} | Branch: {dept} | Sem: {sem} | Exams: {len(stu_exams)}"
+    )
+    qr_png = generate_qr_png_bytes(qr_content)
+    qr_img = Image(io.BytesIO(qr_png), width=24 * mm, height=24 * mm)
+    qr_img.hAlign = "RIGHT"
+
+    logo_img = _get_mnnit_pdf_logo(18, 18)
+    title_block = [
+        Paragraph("EXAMINATION ADMIT CARD", title_style),
+        Paragraph("Official Hall Ticket & Verified Seating Pass • ExamSync Studio", sub_style),
+    ]
+
+    if logo_img is not None:
+        hdr_tbl = Table([[logo_img, title_block, qr_img]], colWidths=[22 * mm, 132 * mm, 28 * mm])
+    else:
+        hdr_tbl = Table([[title_block, qr_img]], colWidths=[154 * mm, 28 * mm])
+
+    hdr_tbl.setStyle(
+        TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#0F172A")),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ])
+    )
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 5 * mm))
+
+    info_data = [
+        [
+            Paragraph(f"<b>Registration No.:</b> {student_id}", meta_style),
+            Paragraph(f"<b>Department / Branch:</b> {dept}", meta_style),
+        ],
+        [
+            Paragraph(f"<b>Semester:</b> {sem}", meta_style),
+            Paragraph(f"<b>Accessibility Status:</b> {pwd_txt}", meta_style),
+        ],
+        [
+            Paragraph(f"<b>Total Registered Exams:</b> {len(stu_exams)}", meta_style),
+            Paragraph(f"<b>Schedule Window:</b> {stu_exams['date'].min()} to {stu_exams['date'].max()}", meta_style),
+        ],
+    ]
+    info_tbl = Table(info_data, colWidths=[91 * mm, 91 * mm])
+    info_tbl.setStyle(
+        TableStyle([
+            ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#334155")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ])
+    )
+    story.append(info_tbl)
+    story.append(Spacer(1, 6 * mm))
+
+    table_rows = [["S.No.", "Date", "Slot & Time", "Course Code", "Course Title", "Room / Floor", "Seat"]]
+    for idx, row in stu_exams.iterrows():
+        rm_info = room_lookup.get(row["room_id"], {})
+        flr = rm_info.get("floor", "—")
+        table_rows.append([
+            str(idx + 1),
+            str(row["date"]),
+            f"{row['slot_id']}\n{row['start_time']}–{row['end_time']}",
+            str(row["exam_id"]),
+            Paragraph(str(row["subject_name"]), note_style),
+            f"{row['room_id']} (Flr {flr})",
+            str(row["seat_id"]),
+        ])
+
+    exam_tbl = Table(
+        table_rows,
+        colWidths=[11 * mm, 22 * mm, 28 * mm, 22 * mm, 57 * mm, 26 * mm, 16 * mm],
+        repeatRows=1,
+    )
+    exam_tbl.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, 0), 8),
+            ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+            ("FONTSIZE", (0, 1), (-1, -1), 8),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#CBD5E1")),
+            ("ALIGN", (0, 0), (0, -1), "CENTER"),
+            ("ALIGN", (6, 0), (6, -1), "CENTER"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 4.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ])
+    )
+    story.append(exam_tbl)
+    story.append(Spacer(1, 8 * mm))
+
+    story.append(Paragraph("<b>Candidate Instructions:</b>", meta_style))
+    story.append(Spacer(1, 1.5 * mm))
+    instructions = [
+        "1. Carry this Admit Card along with your valid Institute Identity Card to every examination session.",
+        "2. Report to your allotted examination room at least 20 minutes prior to the scheduled start time.",
+        "3. Occupy only the exact Seat ID printed above. Electronic gadgets and smartwatches are strictly prohibited.",
+        "4. Scan the QR code at the top right to re-download or verify your digital Admit Card.",
+    ]
+    for line in instructions:
+        story.append(Paragraph(line, note_style))
+
+    story.append(Spacer(1, 14 * mm))
+    sig_tbl = Table(
+        [[
+            Paragraph("____________________________<br/><b>Signature of Student</b>", note_style),
+            Paragraph("____________________________<br/><b>Controller of Examinations</b>", note_style),
+        ]],
+        colWidths=[91 * mm, 91 * mm],
+    )
+    sig_tbl.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+    story.append(sig_tbl)
+
+    doc.build(story)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def build_room_attendance_sheet_pdf(
+    data_dir: str,
+    out_dir: str,
+    slot_filter: str = "ALL",
+    room_filter: str = "ALL",
+) -> bytes:
+    """
+    Generates a printable Room-Wise Student Attendance Sheet PDF divided branch-wise,
+    listing Registration Numbers, Seat IDs, Course Codes, Answer Booklet No., and Signature boxes,
+    with the active institute logo permanently embedded.
+    """
+    d_path, o_path = Path(data_dir), Path(out_dir)
+    slots_df = pd.read_csv(d_path / "slots.csv")
+    rooms_df = pd.read_csv(d_path / "rooms.csv")
+    seating_df = pd.read_csv(o_path / "seating_plan.csv")
+    roster_df = pd.read_csv(o_path / "duty_roster.csv")
+
+    if slot_filter != "ALL":
+        seating_df = seating_df[seating_df["slot_id"].astype(str) == str(slot_filter)]
+    if room_filter != "ALL":
+        seating_df = seating_df[seating_df["room_id"].astype(str) == str(room_filter)]
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=11 * mm,
+        bottomMargin=11 * mm,
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "AttTitle",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=12.5,
+        leading=15,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=2,
+    )
+    meta_style = ParagraphStyle(
+        "AttMeta",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.3,
+        leading=11,
+        textColor=colors.HexColor("#1E293B"),
+    )
+    branch_hdr_style = ParagraphStyle(
+        "AttBranchHdr",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=9,
+        leading=11,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    foot_style = ParagraphStyle(
+        "AttFoot",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=12,
+        textColor=colors.HexColor("#0F172A"),
+    )
+
+    story = []
+    if seating_df.empty:
+        story.append(Paragraph("No students scheduled for the selected slot/room filter.", title_style))
+        doc.build(story)
+        buf.seek(0)
+        return buf.getvalue()
+
+    slot_lookup = slots_df.set_index("slot_id").to_dict(orient="index")
+    room_lookup = rooms_df.set_index("room_id").to_dict(orient="index")
+
+    active_pairs = (
+        seating_df[["slot_id", "room_id"]]
+        .drop_duplicates()
+        .sort_values(["slot_id", "room_id"])
+        .itertuples(index=False)
+    )
+
+    for page_idx, (sid, rid) in enumerate(active_pairs):
+        if page_idx > 0:
+            story.append(PageBreak())
+
+        s_info = slot_lookup.get(sid, {"date": "—", "start_time": "—", "end_time": "—"})
+        r_info = room_lookup.get(rid, {"floor": "—", "building": "—", "exam_capacity": "—"})
+        sub_sp = seating_df[(seating_df["slot_id"] == sid) & (seating_df["room_id"] == rid)].copy()
+        sub_ros = roster_df[(roster_df["slot_id"] == sid) & (roster_df["room_id"] == rid)]
+
+        fac_names = ", ".join(sub_ros[sub_ros["role"] == "Faculty_Regular"]["person_id"].tolist()) or "Assigned"
+        ta_names = ", ".join(sub_ros[sub_ros["role"] == "TA"]["person_id"].tolist()) or "Assigned"
+
+        logo_img = _get_mnnit_pdf_logo(15, 15)
+        banner_stack = [
+            Paragraph(f"ROOM-WISE EXAMINATION ATTENDANCE SHEET — ROOM {rid}", title_style),
+            Paragraph(
+                f"<b>Date:</b> {s_info['date']}  |  <b>Slot:</b> {sid} ({s_info['start_time']} – {s_info['end_time']}) "
+                f" |  <b>Location:</b> {r_info['building']} (Floor {r_info['floor']})<br/>"
+                f"<b>Invigilator(s):</b> {fac_names}  |  <b>TA(s):</b> {ta_names}  |  "
+                f"<b>Total Allotted:</b> {len(sub_sp)} Students",
+                meta_style,
+            ),
+        ]
+
+        if logo_img is not None:
+            hdr_tbl = Table([[logo_img, banner_stack]], colWidths=[20 * mm, 166 * mm])
+        else:
+            hdr_tbl = Table([[banner_stack]], colWidths=[186 * mm])
+
+        hdr_tbl.setStyle(
+            TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#0F172A")),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1F5F9")),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ])
+        )
+        story.append(hdr_tbl)
+        story.append(Spacer(1, 3.5 * mm))
+
+        for dept, dept_grp in sub_sp.groupby("department", sort=True):
+            dept_grp = dept_grp.sort_values(["student_id", "seat_id"])
+            courses_str = ", ".join(sorted(dept_grp["exam_id"].astype(str).unique()))
+            sems_str = ", ".join(sorted(dept_grp["semester"].astype(str).unique()))
+            branch_bg = DEPT_PDF_COLORS.get(dept, colors.HexColor("#E2E8F0"))
+
+            branch_banner = Table(
+                [[Paragraph(
+                    f"BRANCH: {dept}  |  Sem: {sems_str}  |  Course(s): {courses_str}  |  Count: {len(dept_grp)}",
+                    branch_hdr_style,
+                )]],
+                colWidths=[186 * mm],
+            )
+            branch_banner.setStyle(
+                TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, -1), branch_bg),
+                    ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#334155")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ])
+            )
+            story.append(branch_banner)
+
+            rows_data = [["S.No.", "Registration No.", "Seat ID", "Course", "Answer Booklet No.", "Student Signature"]]
+            for s_idx, r in enumerate(dept_grp.itertuples(), start=1):
+                pwd_note = " [PwD]" if int(r.requires_ground_floor) == 1 else ""
+                rows_data.append([
+                    str(s_idx),
+                    f"{r.student_id}{pwd_note}",
+                    str(r.seat_id),
+                    str(r.exam_id),
+                    "",
+                    "",
+                ])
+
+            att_tbl = Table(
+                rows_data,
+                colWidths=[13 * mm, 38 * mm, 20 * mm, 26 * mm, 41 * mm, 48 * mm],
+                repeatRows=1,
+            )
+            att_tbl.setStyle(
+                TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, 0), 7.8),
+                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                    ("FONTSIZE", (0, 1), (-1, -1), 8),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                    ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#94A3B8")),
+                    ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                    ("ALIGN", (2, 0), (3, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, 0), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 3.5),
+                    ("TOPPADDING", (0, 1), (-1, -1), 5.5),
+                    ("BOTTOMPADDING", (0, 1), (-1, -1), 5.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ])
+            )
+            story.append(att_tbl)
+            story.append(Spacer(1, 3 * mm))
+
+        story.append(Spacer(1, 3 * mm))
+        summary_tbl = Table(
+            [
+                [
+                    Paragraph(
+                        f"<b>Total Seated:</b> {len(sub_sp)}     "
+                        "<b>Total Present:</b> __________     "
+                        "<b>Total Absent:</b> __________",
+                        foot_style,
+                    )
+                ],
+                [
+                    Paragraph(
+                        f"<b>Absentee Reg. Nos.:</b> __________________________________________________________________________",
+                        foot_style,
+                    )
+                ],
+                [
+                    Paragraph(
+                        f"<b>Invigilator Name & Signature:</b> _______________________________     "
+                        f"<b>Date:</b> {s_info['date']}",
+                        foot_style,
+                    )
+                ],
+            ],
+            colWidths=[186 * mm],
+        )
+        summary_tbl.setStyle(
+            TableStyle([
+                ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#334155")),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ])
+        )
+        story.append(summary_tbl)
+
+    doc.build(story)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def build_individual_invigilator_pdf(
+    data_dir: str,
+    out_dir: str,
+    person_id: str,
+) -> bytes:
+    """Generates a printable Individual Invigilator / TA Duty Chart PDF with institute logo."""
+    d_path, o_path = Path(data_dir), Path(out_dir)
+    roster_df = pd.read_csv(o_path / "duty_roster.csv")
+    pers_df = pd.read_csv(d_path / "personnel.csv")
+    rooms_df = pd.read_csv(d_path / "rooms.csv")
+    room_floor_map = {str(r.room_id): f"Floor {r.floor}" for r in rooms_df.itertuples()}
+
+    p_meta_df = pers_df[pers_df["person_id"].astype(str) == str(person_id)]
+    p_duties = roster_df[roster_df["person_id"].astype(str) == str(person_id)].copy()
+    p_duties = p_duties.sort_values(["date", "start_time", "slot_id", "room_id"]).reset_index(drop=True)
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "IndivTitle",
+        parent=styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=13.5,
+        leading=16.5,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=2,
+    )
+    sub_style = ParagraphStyle(
+        "IndivSub",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.8,
+        leading=12,
+        textColor=colors.HexColor("#475569"),
+    )
+    meta_style = ParagraphStyle(
+        "IndivMeta",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=13,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    note_style = ParagraphStyle(
+        "IndivNote",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.2,
+        leading=11.5,
+        textColor=colors.HexColor("#334155"),
+    )
+
+    story = []
+    logo_img = _get_mnnit_pdf_logo(17, 17)
+    banner_stack = [
+        Paragraph("INDIVIDUAL INVIGILATION DUTY ORDER", title_style),
+        Paragraph("Official Examination Duty Chart • Generated by ExamSync Studio", sub_style),
+    ]
+    if logo_img is not None:
+        hdr_tbl = Table([[logo_img, banner_stack]], colWidths=[22 * mm, 160 * mm])
+    else:
+        hdr_tbl = Table([[banner_stack]], colWidths=[182 * mm])
+
+    hdr_tbl.setStyle(
+        TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#0F172A")),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ])
+    )
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 5 * mm))
+
+    if not p_meta_df.empty:
+        pm = p_meta_df.iloc[0]
+        desig = str(pm["designation"])
+        dept = str(pm["department"])
+        acc = "Ground Floor Only" if int(pm.get("requires_ground_floor", 0)) == 1 else "All Floors (Standard)"
+    elif not p_duties.empty:
+        pm = p_duties.iloc[0]
+        desig = str(pm["designation"])
+        dept = str(pm["department"])
+        acc = "Ground Floor Only" if int(pm.get("requires_ground_floor", 0)) == 1 else "All Floors (Standard)"
+    else:
+        desig, dept, acc = "—", "—", "—"
+
+    role_counts = p_duties["role"].map(ROLE_CLEAN).fillna(p_duties["role"]).value_counts().to_dict() if not p_duties.empty else {}
+    breakdown_str = ", ".join(f"{k}: {v}" for k, v in role_counts.items()) or "No duties assigned"
+
+    info_tbl = Table(
+        [
+            [
+                Paragraph(f"<b>Personnel ID:</b> {person_id}", meta_style),
+                Paragraph(f"<b>Designation:</b> {desig}", meta_style),
+            ],
+            [
+                Paragraph(f"<b>Department:</b> {dept}", meta_style),
+                Paragraph(f"<b>Floor Assignment Scope:</b> {acc}", meta_style),
+            ],
+            [
+                Paragraph(f"<b>Total Assigned Duties:</b> {len(p_duties)}", meta_style),
+                Paragraph(f"<b>Duty Breakdown:</b> {breakdown_str}", meta_style),
+            ],
+        ],
+        colWidths=[91 * mm, 91 * mm],
+    )
+    info_tbl.setStyle(
+        TableStyle([
+            ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#334155")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ])
+    )
+    story.append(info_tbl)
+    story.append(Spacer(1, 6 * mm))
+
+    if p_duties.empty:
+        story.append(Paragraph(f"No invigilation duties are currently assigned to {person_id}.", meta_style))
+    else:
+        rows_data = [["S.No.", "Exam Date", "Slot", "Time Window", "Room / Base", "Floor", "Assigned Duty Role"]]
+        for idx, r in enumerate(p_duties.itertuples(), start=1):
+            role_lbl = ROLE_CLEAN.get(str(r.role), str(r.role))
+            flr = room_floor_map.get(str(r.room_id), "Control / Base")
+            rows_data.append([
+                str(idx),
+                str(r.date),
+                str(r.slot_id),
+                f"{r.start_time} – {r.end_time}",
+                str(r.room_id),
+                flr,
+                role_lbl,
+            ])
+
+        duty_tbl = Table(
+            rows_data,
+            colWidths=[12 * mm, 24 * mm, 16 * mm, 32 * mm, 28 * mm, 24 * mm, 46 * mm],
+            repeatRows=1,
+        )
+        duty_tbl.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8),
+                ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                ("FONTSIZE", (0, 1), (-1, -1), 8.2),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#CBD5E1")),
+                ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                ("ALIGN", (2, 0), (2, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ])
+        )
+        story.append(duty_tbl)
+
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("<b>Invigilation Instructions:</b>", meta_style))
+    story.append(Spacer(1, 1.5 * mm))
+    for note in [
+        "1. Please report to the Examination Control Room at least 25 minutes before the session start time to collect question packets and attendance sheets.",
+        "2. Verify student identity cards against the room-wise attendance sheet and ensure strict adherence to allotted seat numbers.",
+        "3. In case of unavoidable unavailability, inform the Examination Cell in advance for immediate automated reserve replacement.",
+    ]:
+        story.append(Paragraph(note, note_style))
+
+    story.append(Spacer(1, 16 * mm))
+    sig_tbl = Table(
+        [[
+            Paragraph("____________________________<br/><b>Acknowledgement Signature</b>", note_style),
+            Paragraph("____________________________<br/><b>Controller of Examinations</b>", note_style),
+        ]],
+        colWidths=[91 * mm, 91 * mm],
+    )
+    sig_tbl.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+    story.append(sig_tbl)
+
+    doc.build(story)
+    buf.seek(0)
+    return buf.getvalue()
 
 
 def build_seating_plan_pdf(
     data_dir: str,
     out_dir: str,
     slot_filter: str = "ALL",
-    include_mnnit_logo: bool = True,
 ) -> bytes:
+    """Generates a printable notice-board Seating Plan PDF (1 page per active room-session) with permanent institute logo."""
     d_path, o_path = Path(data_dir), Path(out_dir)
     slots_df = pd.read_csv(d_path / "slots.csv")
     rooms_df = pd.read_csv(d_path / "rooms.csv")
@@ -126,7 +800,7 @@ def build_seating_plan_pdf(
             f"End Semester Examination Seating Plan — Session {sid} ({s_info['date']}) "
             f" |  Time: {s_info['start_time']} to {s_info['end_time']}"
         )
-        logo_img = _get_mnnit_pdf_logo(13, 13) if include_mnnit_logo else None
+        logo_img = _get_mnnit_pdf_logo(13, 13)
         if logo_img is not None:
             banner_tbl = Table(
                 [[logo_img, Paragraph(banner_text, title_style)]],
@@ -224,94 +898,192 @@ def build_seating_plan_pdf(
     return buf.getvalue()
 
 
+def _classify_duty_column(row) -> str:
+    """Classifies a duty roster row into one of three columns: TA, PROF, or ASST_PROF."""
+    role_val = str(getattr(row, "role", "")).strip().upper()
+    desig_val = str(getattr(row, "designation", "")).strip().lower()
+
+    if role_val == "TA" or "teaching assistant" in desig_val or desig_val == "ta":
+        return "TA"
+    if "assistant" in desig_val or "asst" in desig_val:
+        return "ASST_PROF"
+    if "prof" in desig_val or "faculty" in role_val:
+        return "PROF"
+    return "ASST_PROF"
+
+
 def build_duty_roster_pdf(
     data_dir: str,
     out_dir: str,
     slot_filter: str = "ALL",
-    include_mnnit_logo: bool = True,
 ) -> bytes:
+    """Generates a printable Duty Roster PDF: 1 slot per page, 3 sorted columns (TA, PROF, ASST PROF), permanent logo."""
     d_path, o_path = Path(data_dir), Path(out_dir)
     roster_df = pd.read_csv(o_path / "duty_roster.csv")
     if slot_filter != "ALL":
-        roster_df = roster_df[roster_df["slot_id"] == slot_filter]
+        roster_df = roster_df[roster_df["slot_id"].astype(str) == str(slot_filter)]
 
     roster_df = roster_df.copy()
-    roster_df["Duty Role"] = roster_df["role"].map(ROLE_CLEAN).fillna(roster_df["role"])
-    roster_df["Floor Access"] = roster_df["requires_ground_floor"].map({1: "Ground Floor Only", 0: "Standard"})
+    roster_df["_col_group"] = [_classify_duty_column(r) for r in roster_df.itertuples()]
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
         pagesize=landscape(A4),
-        leftMargin=12 * mm,
-        rightMargin=12 * mm,
-        topMargin=12 * mm,
-        bottomMargin=12 * mm,
+        leftMargin=10 * mm,
+        rightMargin=10 * mm,
+        topMargin=10 * mm,
+        bottomMargin=10 * mm,
     )
 
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        "RosterTitle",
+    page_title_style = ParagraphStyle(
+        "SlotRosterTitle",
         parent=styles["Heading2"],
         fontName="Helvetica-Bold",
-        fontSize=13,
-        leading=16,
-        alignment=1,
+        fontSize=12.5,
+        leading=15,
         textColor=colors.HexColor("#0F172A"),
-        spaceAfter=4,
+        spaceAfter=2,
     )
-    sub_style = ParagraphStyle(
-        "RosterSub",
+    page_sub_style = ParagraphStyle(
+        "SlotRosterSub",
         parent=styles["Normal"],
         fontName="Helvetica",
-        fontSize=9,
-        leading=12,
-        alignment=1,
+        fontSize=8.5,
+        leading=11,
         textColor=colors.HexColor("#475569"),
-        spaceAfter=8,
+        spaceAfter=6,
+    )
+    col_hdr_style = ParagraphStyle(
+        "DutyColHdr",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=9,
+        leading=11,
+        alignment=1,
+        textColor=colors.white,
+    )
+    entry_style = ParagraphStyle(
+        "DutyEntryCell",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.4,
+        leading=9.2,
+        textColor=colors.HexColor("#0F172A"),
     )
 
-    scope_label = "All Examination Sessions" if slot_filter == "ALL" else f"Session {slot_filter}"
     story = []
-    logo_img = _get_mnnit_pdf_logo(14, 14) if include_mnnit_logo else None
-    if logo_img is not None:
-        story.append(logo_img)
-        story.append(Spacer(1, 2 * mm))
-
-    story.append(Paragraph(f"Faculty, Professor & Invigilator Duty Roster — {scope_label}", title_style))
-    story.append(Paragraph("ExamSync Automated Resource Allocation • Regular, Sick-Room, Reserve & TA Assignments", sub_style))
-
-    display_df = roster_df[[
-        "date", "slot_id", "start_time", "end_time", "room_id",
-        "person_id", "designation", "department", "Duty Role", "Floor Access"
-    ]].sort_values(["slot_id", "room_id", "Duty Role", "person_id"])
-
-    headers = [
-        "Exam Date", "Slot", "Start", "End", "Room",
-        "Person ID", "Designation", "Dept", "Assigned Duty Role", "Floor Access"
-    ]
-    table_data = [headers] + display_df.astype(str).values.tolist()
-
-    col_widths = [24 * mm, 16 * mm, 18 * mm, 18 * mm, 22 * mm, 24 * mm, 44 * mm, 18 * mm, 52 * mm, 37 * mm]
-    tbl = Table(table_data, colWidths=col_widths, repeatRows=1)
-    tbl.setStyle(
-        TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 8),
-            ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-            ("FONTSIZE", (0, 1), (-1, -1), 7.5),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 3),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-            ("LEFTPADDING", (0, 0), (-1, -1), 4),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ])
+    slots_sorted = (
+        roster_df[["slot_id", "date", "start_time", "end_time"]]
+        .drop_duplicates()
+        .sort_values(["date", "start_time", "slot_id"])
+        .itertuples(index=False)
     )
-    story.append(tbl)
+
+    col_specs = [
+        ("TA", "TA (TEACHING ASSISTANTS)", colors.HexColor("#1E293B")),
+        ("PROF", "PROF (PROFESSORS)", colors.HexColor("#0F172A")),
+        ("ASST_PROF", "ASST PROF (ASSISTANT PROFESSORS)", colors.HexColor("#1E3A8A")),
+    ]
+
+    for page_idx, (sid, s_date, s_start, s_end) in enumerate(slots_sorted):
+        if page_idx > 0:
+            story.append(PageBreak())
+
+        sub_slot = roster_df[roster_df["slot_id"].astype(str) == str(sid)].copy()
+        header_text = Paragraph(
+            f"FACULTY & INVIGILATOR DUTY CHART — SLOT {sid} ({s_date} | {s_start} – {s_end})",
+            page_title_style,
+        )
+        counts_by_group = sub_slot["_col_group"].value_counts().to_dict()
+        sub_text = Paragraph(
+            f"Total Assigned: <b>{len(sub_slot)}</b>  |  "
+            f"TA: <b>{counts_by_group.get('TA', 0)}</b>  |  "
+            f"PROF: <b>{counts_by_group.get('PROF', 0)}</b>  |  "
+            f"ASST PROF: <b>{counts_by_group.get('ASST_PROF', 0)}</b>",
+            page_sub_style,
+        )
+
+        logo_img = _get_mnnit_pdf_logo(13, 13)
+        title_stack = Table([[header_text], [sub_text]], colWidths=[258 * mm])
+        title_stack.setStyle(
+            TableStyle([
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ])
+        )
+
+        if logo_img is not None:
+            top_banner = Table([[logo_img, title_stack]], colWidths=[16 * mm, 261 * mm])
+            top_banner.setStyle(
+                TableStyle([
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ])
+            )
+            story.append(top_banner)
+        else:
+            story.append(title_stack)
+
+        column_item_lists = []
+        max_rows = 0
+        for group_key, _, _ in col_specs:
+            grp_df = sub_slot[sub_slot["_col_group"] == group_key].sort_values(
+                ["room_id", "person_id", "department"]
+            )
+            items = []
+            for r in grp_df.itertuples():
+                role_label = ROLE_CLEAN.get(str(r.role), str(r.role))
+                pwd_tag = " • [Ground Floor]" if int(getattr(r, "requires_ground_floor", 0)) == 1 else ""
+                line_html = (
+                    f"<b>Room {r.room_id}</b> — <b>{r.person_id}</b> ({r.department})<br/>"
+                    f"<font color='#475569'>{r.designation} • {role_label}{pwd_tag}</font>"
+                )
+                items.append(Paragraph(line_html, entry_style))
+            column_item_lists.append(items)
+            if len(items) > max_rows:
+                max_rows = len(items)
+
+        three_col_rows = [[Paragraph(col_title, col_hdr_style) for _, col_title, _ in col_specs]]
+        for r_i in range(max_rows):
+            row_cells = []
+            for c_i in range(3):
+                if r_i < len(column_item_lists[c_i]):
+                    row_cells.append(column_item_lists[c_i][r_i])
+                else:
+                    row_cells.append(Paragraph("<font color='#CBD5E1'>—</font>", entry_style))
+            three_col_rows.append(row_cells)
+
+        col_w = 277 * mm / 3.0
+        roster_tbl = Table(three_col_rows, colWidths=[col_w, col_w, col_w], repeatRows=1)
+
+        style_cmds = [
+            ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#0F172A")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 0), (0, 0), col_specs[0][2]),
+            ("BACKGROUND", (1, 0), (1, 0), col_specs[1][2]),
+            ("BACKGROUND", (2, 0), (2, 0), col_specs[2][2]),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, 0), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, 0), 5),
+            ("TOPPADDING", (0, 1), (-1, -1), 3.5),
+            ("BOTTOMPADDING", (0, 1), (-1, -1), 3.5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ]
+        for r_idx in range(1, len(three_col_rows)):
+            bg_c = colors.white if r_idx % 2 == 1 else colors.HexColor("#F8FAFC")
+            style_cmds.append(("BACKGROUND", (0, r_idx), (-1, r_idx), bg_c))
+
+        roster_tbl.setStyle(TableStyle(style_cmds))
+        story.append(roster_tbl)
+
     doc.build(story)
     buf.seek(0)
     return buf.getvalue()
@@ -321,8 +1093,8 @@ def build_department_yearwise_schedule_pdf(
     data_dir: str,
     out_dir: str,
     dept_filter: str = "ALL",
-    include_mnnit_logo: bool = True,
 ) -> bytes:
+    """Generates a Department-Wise Exam Schedule PDF grouped Year-Wise, 1 department per page, permanent logo."""
     d_path, o_path = Path(data_dir), Path(out_dir)
     tt_df = pd.read_csv(o_path / "daywise_course_timetable.csv")
 
@@ -396,7 +1168,7 @@ def build_department_yearwise_schedule_pdf(
             f"<b>Schedule Window:</b> {date_min} to {date_max}",
             dept_meta_style,
         )
-        logo_img = _get_mnnit_pdf_logo(13, 13) if include_mnnit_logo else None
+        logo_img = _get_mnnit_pdf_logo(13, 13)
         if logo_img is not None:
             info_tbl = Table(
                 [[
@@ -484,6 +1256,7 @@ def build_department_yearwise_schedule_pdf(
 
 
 def build_clean_excel_workbook(data_dir: str, out_dir: str) -> bytes:
+    """Exports a clean, formatted Excel workbook with human-readable headers and auto-fitted columns."""
     d_path, o_path = Path(data_dir), Path(out_dir)
 
     timetable = pd.read_csv(o_path / "daywise_course_timetable.csv")
