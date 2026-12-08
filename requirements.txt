@@ -9,3 +9,5 @@ openpyxl
 pillow
 qrcode[pil]
 reportlab
+
+scipy>=1.9.0
