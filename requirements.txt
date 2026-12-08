@@ -7,3 +7,6 @@ pandas
 networkx
 ortools
 openpyxl
+streamlit
+scipy>=1.9.0
+reportlab
